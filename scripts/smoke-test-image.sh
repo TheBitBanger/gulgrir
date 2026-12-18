@@ -95,7 +95,46 @@ sign_in_opens_django() {
     "http://127.0.0.1:$port/api/session" || return 1
   answers_200 -b "$dir/cookies" "http://127.0.0.1:$port/my/items/"
 }
-# Nothing else here posts to Django's /login/, so only this request can log that line.
+# Signs in as the administrator through Django's own form, keeping the cookies.
+django_sign_in() {
+  local login="http://127.0.0.1:$port/login/" code
+  rm -f "$dir/django-cookies"
+  curl -fsS -o /dev/null -c "$dir/django-cookies" "$login" || return 1
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -b "$dir/django-cookies" -c "$dir/django-cookies" \
+    -H "X-CSRFToken: $(csrf_token)" -d username=smoke -d password=smoke-password "$login")
+  [ "$code" = 302 ] || { echo "POST /login/ answers $code, not 302" >&2; return 1; }
+}
+csrf_token() { awk '$6 == "csrftoken" { print $7 }' "$dir/django-cookies"; }
+django_session_opens_api() {
+  django_sign_in && answers_200 -b "$dir/django-cookies" "http://127.0.0.1:$port/api/timers"
+}
+django_shell() { docker exec "$app" python /app/src/manage.py shell -v 0 -c "$1"; }
+# Both apps get the same session, so only the timer itself has to cross between them.
+timer_crosses_apps() {
+  local item entries
+  django_sign_in || return 1
+  item=$(django_shell '
+from django.contrib.auth.models import User
+from tracker.models import UserItem
+user = User.objects.get(username="smoke")
+print(UserItem.objects.create(user=user, is_project=True, title_override="Smoke").pk)') || return 1
+  new_app() {
+    answers_200 -b "$dir/django-cookies" --json "{\"item\": $item}" \
+      "http://127.0.0.1:$port/api/timers/$1" || { echo "the new app does not $1 the timer" >&2; return 1; }
+  }
+  django() {
+    answers_200 -b "$dir/django-cookies" -H "X-CSRFToken: $(csrf_token)" -X POST \
+      "http://127.0.0.1:$port/my/items/$item/timer/$1/" || { echo "Django does not $1 the timer" >&2; return 1; }
+  }
+  has_entries() {
+    entries=$(django_shell "
+from tracker.models import UserItemHistory
+print(UserItemHistory.objects.filter(user_item=$item, duration__isnull=False).count())")
+    [ "$entries" = "$1" ] || { echo "the item has $entries entries, not $1" >&2; return 1; }
+  }
+  new_app start && django stop && has_entries 1 && django start && new_app stop && has_entries 2
+}
+# Only this request posts to Django's /login/ without its cookie, so only it can log that line.
 refusal_is_logged() {
   local code
   code=$(curl -sS -o /dev/null -w '%{http_code}' -d username=smoke "http://127.0.0.1:$port/login/")
@@ -125,6 +164,8 @@ check "the new app answers /healthz on the mapped port (SYS-V1)" within 90 healt
 check "Django answers through the front door (SYS-V2)" login_page
 check "the sign-in screen is served (ACC-V4)" sign_in_screen
 check "signing in on the new app opens Django's pages (ACC-V4)" sign_in_opens_django
+check "a session from Django's sign-in opens the new app's API (ACC-V16)" django_session_opens_api
+check "a timer started in one app stops in the other (TIM-V5)" timer_crosses_apps
 check "the configuration report is in the container log (SYS-V6)" sh -c "docker logs $app 2>&1 | grep -q 'IN EFFECT'"
 check "gunicorn's output is in the container log (SYS-V6)" sh -c "docker logs $app 2>&1 | grep -q 'Listening at'"
 check "Django's refusals are in the container log (SYS-V20)" refusal_is_logged

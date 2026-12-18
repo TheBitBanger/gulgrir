@@ -9,6 +9,6 @@ export default defineConfig({
     outDir: "../dist/web",
     emptyOutDir: true,
     // One HTML page per screen.
-    rolldownOptions: { input: ["sign-in.html"] },
+    rolldownOptions: { input: ["sign-in.html", "timers.html"] },
   },
 });

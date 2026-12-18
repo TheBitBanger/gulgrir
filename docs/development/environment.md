@@ -34,9 +34,9 @@ All three are bind-mounted. A change to the entrypoint, the Dockerfile or depend
 `make dev-build`.
 
 The dev stack needs `GULGRIR_DEBUG` on. With it off, Django pages answer 500, because the
-mounted `src/` hides the static files collected into the image, and `/sign-in` answers 404,
-because the `qa` image holds no built screens. `make smoke-test-image` runs the release image,
-which has both, with it off.
+mounted `src/` hides the static files collected into the image, and the new app's screens
+answer 404, because the `qa` image holds no built ones. `make smoke-test-image` runs the
+release image, which has both, with it off.
 
 Migrations run when the app container starts. The first start on an empty database also
 creates a superuser, and stops unless `.env` sets `GULGRIR_ADMIN_USER` and

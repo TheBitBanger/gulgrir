@@ -7,7 +7,17 @@ const { djangoEnv: settings } = checkConfig(process.env);
 export default defineConfig({
   dialect: "postgresql",
   out: "node_modules/.drizzle",
-  tablesFilter: ["auth_user", "django_session"],
+  tablesFilter: [
+    "auth_user",
+    "django_session",
+    "tracker_item",
+    "tracker_profile",
+    "tracker_timebucket",
+    "tracker_timebucketassignment",
+    "tracker_timelayout",
+    "tracker_useritem",
+    "tracker_useritemhistory",
+  ],
   dbCredentials: {
     host: settings.GULGRIR_DB_HOST ?? "",
     port: Number(settings.GULGRIR_DB_PORT),

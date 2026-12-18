@@ -30,7 +30,11 @@ One session serves both apps ([0011](../decisions/0011-the-new-app-signs-in-with
 | ACC-5               | A successful sign-in inserts a row into `django_session`: a new 32-character key from `a-z0-9`; `session_data` encoded as Django 5.2's database session store encodes it (`signing.dumps`, salt `django.contrib.sessions.SessionStore`, JSON, uncompressed, which Django reads as well), signed with `GULGRIR_SECRET_KEY` and holding `_auth_user_id` (the user's id as a string), `_auth_user_backend` (`django.contrib.auth.backends.ModelBackend`) and `_auth_user_hash` (Django's session auth hash of the stored password hash); and `expire_date` seven days ahead. It sets the user's `last_login` to now, as Django's sign-in does. |
 | ACC-3, ACC-5, ACC-7 | The session cookie is the one Django sets: `sessionid=<key>; Path=/; Max-Age=604800; Expires=<the same moment>; HttpOnly; SameSite=Lax`. |
 | ACC-7               | Django keeps a session for seven days and saves it on every request (`SESSION_COOKIE_AGE = 604800`, `SESSION_SAVE_EVERY_REQUEST = True`), so each use moves both `expire_date` and the cookie's expiry seven days ahead. This holds for sessions from either sign-in screen. |
-| ACC-5, ACC-9, ACC-10, ACC-11 | Every signed-in screen is still Django's, so Django checks the session on every request: a deleted session, a changed password or a deactivated account sends the user to sign in. Signing out stays Django's `POST /logout/`, which deletes the shared session and goes to `/sign-in`. |
+| ACC-5, ACC-9, ACC-10, ACC-11 | Django checks the session on every request to its own screens: a deleted session, a changed password or a deactivated account sends the user to sign in. Signing out stays Django's `POST /logout/`, which deletes the shared session and goes to `/sign-in`. |
+| ACC-5, ACC-10, ACC-11 | Every route under `/api/` except signing in needs a session. The new app takes it from the `sessionid` cookie and accepts it only when its row hasn't expired, its data is signed with `GULGRIR_SECRET_KEY`, whether or not Django compressed it, its user is active, and its `_auth_user_hash` matches the user's current password hash, compared in constant time. Otherwise the answer is 401 with `{ "error": "Sign in to continue." }`. |
+| ACC-7               | Each accepted request moves `expire_date` seven days ahead and sets the cookie again, as Django does. It never brings back a session deleted in the meantime. |
+| ACC-1               | Every query a signed-in route makes is limited to that user's own rows. Someone else's row gets the same answer as one that doesn't exist. |
+| ACC-5               | A screen's page holds no data and is served to anyone; its data comes from the routes above, and a 401 sends the user to `/sign-in` and back. |
 | ACC-5               | Django's `LOGIN_URL` is `/sign-in`, so a page that needs a signed-in user sends the user to the new screen with `next` set to that page. |
 | ACC-6               | Django's `/login/` stays as it is. It creates the same kind of session, so either screen signs the user in everywhere. |
 | ACC-13              | When it starts and then once a day, the new app deletes every `django_session` row whose `expire_date` has passed, as Django's `clearsessions` command would. A failed run logs one line and the next run tries again. |
@@ -41,14 +45,14 @@ One session serves both apps ([0011](../decisions/0011-the-new-app-signs-in-with
 
 | Piece                 | Does |
 | --------------------- | ---- |
-| `app/src/sign-in.ts`  | The `POST /api/session` route and its pure parts: password verification, `next` checking and session encoding. The route receives the user lookup and the session insert as functions, so its tests run without a database. The secret key and database settings come from the environment the [configuration](../configuration/design.md) check exports. |
+| `app/src/sign-in.ts`  | The `POST /api/session` route, the session check, and their pure parts: password verification, `next` checking, and encoding and decoding sessions. Both receive their queries as functions, so the sign-in's tests run without a database. The secret key and database settings come from the environment the [configuration](../configuration/design.md) check exports. |
 | `app/src/db/`         | Drizzle and the schema `drizzle-kit pull` generates from the dev database after Django's migrations; regenerated, never edited, when a migration changes a table the new app uses ([0003](../decisions/0003-strangler-migration-on-shared-database.md)). |
 | `app/web/`            | The sign-in screen, built to the rules in [UI](../../development/ui.md). |
 | Django settings       | Session age, saving on every request, and the sign-in and sign-out redirects. |
 
 ### Why the new app writes Django's session format
 
-Django still serves every signed-in screen, so it must accept the new app's sign-in without
+Django still serves most signed-in screens, so it must accept the new app's sign-in without
 change; writing its own format is the one way that needs nothing new in Django. The encoding
 is Django's signer: base64 of the JSON, a timestamp and an HMAC-SHA256 whose key is derived
 from the salt and the secret key. Django compresses its own sessions, but Node and Python
@@ -58,24 +62,21 @@ produced (ACC-V3) and the smoke test's real round trip (ACC-V4).
 
 ### Growth
 
-New screens and API routes join the same Hono app. When the new app serves its first
-signed-in screen, it reads the session cookie, decodes the same format, and checks the
-password hash and active flag on each request, as Django does; a decoder sits beside the
-encoder. No seam is built for that now.
+New screens and API routes join the same Hono app. The session check is registered once for
+`/api/*`, after the sign-in route, so a new route is signed-in without doing anything.
 
 ## Not yet designed
 
 | Requirement             | Signal that brings it back |
 | ----------------------- | -------------------------- |
-| ACC-5, ACC-9 to ACC-11 on the new app's own signed-in screens, and signing out from them | The first signed-in screen the new app serves |
-| ACC-1 on the new app's own screens: each query returns only the signed-in user's data | The first signed-in screen the new app serves |
+| ACC-9 from the new app's own screens | Django's pages, which have the sign-out, stop being one press away |
 | ACC-2 beyond the first administrator: managing users and settings inside the product | Shortly before Django, whose admin does this today, is removed |
 | Rewriting a password hash whose iterations are behind Django's current count (ACC-4, stronger) | Sign-in through `/login/` stops, or the handover removes Django |
 
 ## Verification
 
 Tests named `smoke` are checks in `scripts/smoke-test-image.sh`; the others are in
-`app/test/sign-in.test.ts`, except ACC-V1.
+`app/test/sign-in.test.ts`, except where the row names another file.
 
 | ID     | Serves                | Method        | Check |
 | ------ | --------------------- | ------------- | ----- |
@@ -93,3 +94,5 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`; the others are 
 | ACC-V12 | ACC-4                | test          | "a server fault is not a wrong password (ACC-V12)": a failing user lookup answers 500 with the contract's message and sets no cookie. |
 | ACC-V13 | ACC-4                | inspection    | The line logged for a hash of another algorithm names the user's id and the algorithm, and the one for a server failure names the cause; neither can contain the password or the stored hash. |
 | ACC-V14 | ACC-4                | demonstration | Once, on the dev stack: stop the database and sign in; the screen shows the server's message and keeps the username. Start the database and sign in again, without restarting the app; it works. |
+| ACC-V15 | ACC-5, ACC-10, ACC-11 | test       | `app/test/session.test.ts`: "accepts only a live session (ACC-V15)": sessions Django made, compressed and not, are accepted; a missing, expired, altered or deleted one, an inactive user, and a password changed since are each refused with the same 401. |
+| ACC-V16 | ACC-5, ACC-7         | test        | `app/test/session.test.ts`: "each use keeps the session alive (ACC-V16)": the row's expiry and the cookie move seven days ahead, and a deleted row stays deleted. smoke: "a session from Django's sign-in opens the new app's API (ACC-V16)". |

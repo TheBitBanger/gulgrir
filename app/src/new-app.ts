@@ -6,13 +6,23 @@ import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
+import { causeOf } from "./cause.ts";
 import type { Env } from "./config.ts";
-import { cleanSessionsDaily, findUser, saveSession } from "./db/accounts.ts";
+import {
+  cleanSessionsDaily,
+  extendSession,
+  findSession,
+  findUser,
+  findUserById,
+  saveSession,
+} from "./db/accounts.ts";
 import { connect } from "./db/connect.ts";
-import { signInRoutes } from "./sign-in.ts";
+import { SERVER_FAULT, sessionCheck, signInRoutes } from "./sign-in.ts";
+import { timersRoutes } from "./timers.ts";
 
 const APP = join(import.meta.dirname, "..");
 const BUILT = join(APP, "dist/web");
+const SCREENS = ["sign-in", "timers"];
 const MAX_API_BODY_BYTES = 64 * 1024;
 
 function hasVite(): boolean {
@@ -49,7 +59,13 @@ export async function createNewApp(server: Server, settings: Env): Promise<Reque
   const db = connect(settings);
   cleanSessionsDaily(db);
 
+  const secretKey = settings.GULGRIR_SECRET_KEY as string; // The configuration check requires it.
+
   const app = new Hono();
+  app.onError((error, c) => {
+    console.error(`${c.req.method} ${c.req.path} failed on the server: ${causeOf(error)}`);
+    return c.json({ error: SERVER_FAULT }, 500);
+  });
   // Hono runs handlers in the order they are registered, so this stays ahead of every API route.
   app.use(
     "/api/*",
@@ -61,11 +77,22 @@ export async function createNewApp(server: Server, settings: Env): Promise<Reque
   app.route(
     "/",
     signInRoutes({
-      secretKey: settings.GULGRIR_SECRET_KEY as string, // The configuration check requires it.
+      secretKey,
       findUser: (username) => findUser(db, username),
       saveSession: (session) => saveSession(db, session),
     }),
   );
+  // Everything registered from here on under /api/ needs a signed-in user.
+  app.use(
+    "/api/*",
+    sessionCheck({
+      secretKey,
+      findSession: (key) => findSession(db, key),
+      findUserById: (id) => findUserById(db, id),
+      extendSession: (key, expireDate) => extendSession(db, key, expireDate),
+    }),
+  );
+  app.route("/", timersRoutes(db));
   const api = getRequestListener(app.fetch);
   if (settings.GULGRIR_DEBUG === "true" && hasVite()) {
     const live = await liveScreens(server);
@@ -74,14 +101,16 @@ export async function createNewApp(server: Server, settings: Env): Promise<Reque
 
   // HTTPS belongs to the install's proxy, so the app must not demand it for the whole host.
   app.use(secureHeaders({ strictTransportSecurity: false, xFrameOptions: "DENY" }));
-  app.get(
-    "/sign-in",
-    serveStatic({
-      path: join(BUILT, "sign-in.html"),
-      // A page kept across an upgrade would name assets that are gone.
-      onFound: (_, c) => c.header("cache-control", "no-cache"),
-    }),
-  );
+  for (const screen of SCREENS) {
+    app.get(
+      `/${screen}`,
+      serveStatic({
+        path: join(BUILT, `${screen}.html`),
+        // A page kept across an upgrade would name assets that are gone.
+        onFound: (_, c) => c.header("cache-control", "no-cache"),
+      }),
+    );
+  }
   app.get("/assets/*", serveStatic({ root: BUILT }));
   return api;
 }

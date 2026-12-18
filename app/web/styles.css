@@ -17,13 +17,15 @@
   --secondary: #292e42;
   --secondary-foreground: #c0caf5;
   --muted: #292e42;
-  --muted-foreground: #a9b1d6;
+  --muted-foreground: #9aa5ce;
   --accent: #292e42;
   --accent-foreground: #c0caf5;
   --destructive: #f7768e;
   --border: #3b4261;
   --input: #545c7e;
   --ring: #7aa2f7;
+  --group: #bb9af7;
+  --running: #9ece6a;
 }
 
 @theme inline {
@@ -45,6 +47,8 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-group: var(--group);
+  --color-running: var(--running);
 }
 
 @layer base {

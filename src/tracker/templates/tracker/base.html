@@ -1578,6 +1578,9 @@
     <div class="app-header-wrap">
       <nav class="app-header {% if current_environment_tone == 'prod' %}app-header--env-prod{% endif %}" aria-label="Primary navigation">
         <div class="app-header__links">
+          {# djlint:off D018 #}
+          <a href="/timers" class="nav-link">Timers</a>
+          {# djlint:on #}
           <a href="{% url 'useritem_dashboard' %}" class="nav-link {% if current_url|slice:':9' == 'useritem_' %}nav-link--active{% endif %}">My items</a>
           <a href="{% url 'time_dashboard' %}" class="nav-link {% if current_url|slice:':5' == 'time_' %}nav-link--active{% endif %}">Time stats</a>
           <a href="{% url 'tag_list' %}" class="nav-link {% if current_url == 'tag_list' %}nav-link--active{% endif %}">My tags</a>

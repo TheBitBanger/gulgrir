@@ -13,7 +13,9 @@ export function connect(settings: Env): NodePgDatabase {
     database: settings.GULGRIR_DB_NAME,
     connectionTimeoutMillis: 5000,
   });
-  // Without a listener, PostgreSQL closing an idle connection would end the process.
+  // Without these listeners, losing a connection would end the process. The pool reports the idle
+  // ones; a connection in use fails its own query, and the route that made it logs that.
   pool.on("error", (error) => console.error(`Database connection lost: ${causeOf(error)}`));
+  pool.on("connect", (client) => client.on("error", () => {}));
   return drizzle(pool);
 }

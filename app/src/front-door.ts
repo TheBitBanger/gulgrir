@@ -4,7 +4,7 @@ import { createServer, type RequestListener, request, type Server } from "node:h
 import { checkConfig } from "./config.ts";
 import { createNewApp } from "./new-app.ts";
 
-const NEW_APP_PATHS = /^\/(sign-in$|assets\/|api\/)/;
+const NEW_APP_PATHS = /^\/(sign-in$|timers$|assets\/|api\/)/;
 
 export function createFrontDoor(djangoOrigin: string, newApp?: RequestListener): Server {
   const { hostname, port } = new URL(djangoOrigin);

@@ -20,6 +20,38 @@ How screens are built. The stack itself is chosen in
 - **Tailwind for styling.** shadcn/ui components are written in Tailwind classes, so the
   new app styles with Tailwind too.
 
+### Buttons
+
+- **One look everywhere.** Every icon button is the `IconButton` component, so a change to it
+  reaches the whole app. A screen chooses its icon, its words and its size, never its colors.
+- **An icon first.** A button shows an icon when one explains its action at a glance. Icons
+  come from Lucide, the set shadcn/ui uses.
+- **gulgrir's voice otherwise.** gulgrir is an ancient creature that devours things. An action
+  no icon explains gets a short, funny text in that voice.
+- **A plain tip on both.** On mouseover, a tip says in plain words what the button does. A
+  phone shows no tips, so there the icon or text has to be enough. A screen reader gets the
+  same words, with what the button acts on.
+
+### What each color and style is for
+
+A screen should be readable at a glance: each kind of information looks the same everywhere,
+and different from the others. Use the theme's names, never a color directly.
+
+| Style | For |
+| ----- | --- |
+| `foreground`, semibold | What a thing is called, such as an item's title |
+| `foreground`, small | The detail that matters now, such as today's time |
+| `muted-foreground`, small | Every other detail, such as when an item was last tracked |
+| `group` | The group an item belongs to |
+| `primary` | What can be pressed, and the page you are on |
+| `running` | The clock of what is being timed, the strongest thing on the screen; nothing else |
+| `destructive` | Errors, and actions that delete |
+| `card` | A panel set apart from the page's main content |
+
+A list has one line between rows, the row under the mouse lights up, and its lines and
+background end together. Content that stops growing on a wide screen leaves its space to
+something else, never to an empty strip.
+
 ## Django screens
 
 They stay as they are until each one moves to the new app. Tailwind compiles

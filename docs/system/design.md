@@ -34,7 +34,7 @@ Contracts and Verification bind; Structure describes the system as built.
 | SYS-11  | A request for a path the new app does not serve reaches Django with its method, path, query, headers and body, and the client gets Django's response unchanged: status, headers (every `Set-Cookie` included), redirects not followed, and body. |
 | SYS-11  | Django sees the client's original `Host`, and the `X-Forwarded-Proto` the front door received, or `http` when there was none. Allowed hosts, CSRF checks and the secure-proxy setting behave as without the front door. |
 | SYS-11  | If Django refuses the connection, the client gets a 502 at once. |
-| SYS-11, ACC-4 | The new app serves `GET /sign-in`, `GET /assets/*` and every path under `/api/`; every other path reaches Django as above. |
+| SYS-11, ACC-4 | The new app serves `GET /sign-in`, `GET /timers`, `GET /assets/*` and every path under `/api/`; every other path reaches Django as above. |
 | ACC-3   | A request under `/api/` with a body over 64 KB (65,536 bytes) answers 413 with `{ "error": "The request is larger than the server accepts." }`, whatever its path and whether or not it declares its length. The app never holds more than the limit in memory, and no route sees the request. A body of exactly 64 KB is accepted. A body on a GET or HEAD request is ignored, whatever its size ([0012](decisions/0012-the-app-limits-sizes-and-a-proxy-limits-rates.md)). |
 | SYS-4   | `GET /healthz` is answered by the new app: 200 when Django answers with a status below 500; 503 when Django refuses the connection or answers 5xx, with a body naming the app that is down. The image's health check calls it, so `docker ps` shows the container as unhealthy; the image never restarts or stops itself because of it. |
 | SYS-11  | A path moves to the new app only when its screen covers everything the Django screen did. A release with no moved paths is valid. |
@@ -50,7 +50,8 @@ Contracts and Verification bind; Structure describes the system as built.
 | Serves  | Contract |
 | ------- | -------- |
 | SYS-10  | The new app never creates, alters or drops a table Django's migrations own. Its own migrations touch only its own tables. |
-| SYS-10, ACC-5 | Of Django's tables, the new app reads `auth_user`, updates its `last_login`, inserts into `django_session` and deletes its expired rows ([accounts](accounts/design.md#sessions-shared-with-django)). It writes no other Django table. |
+| SYS-10, ACC-5 | Of Django's tables, the new app reads `auth_user`, updates its `last_login`, inserts into `django_session`, moves the expiry of its rows and deletes the expired ones ([accounts](accounts/design.md#sessions-shared-with-django)). |
+| SYS-10, TIM-1 | It reads the items, their history, the time layouts and the profile in the `tracker_` tables. It sets and clears `timer_started_at` on `tracker_useritem` and inserts into `tracker_useritemhistory` ([time tracking](time-tracking/design.md#timers)). It writes no other Django table. |
 
 ## Structure
 

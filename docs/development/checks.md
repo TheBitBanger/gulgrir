@@ -73,7 +73,21 @@ tests that image instead and leaves it in place; the publish workflow uses this
 ## Environment
 
 Django's test runner creates a disposable test database on the Compose PostgreSQL and drops
-it after the run; each test case runs in a transaction rolled back at its end. The new app's
-tests touch nothing outside the process. The image smoke test runs `compose.yml` from a
-temporary directory under its own project name, so it never touches the dev stack, and
-removes its containers, volume and directory afterwards. Nothing else is shared.
+it after the run; each test case runs in a transaction rolled back at its end.
+
+The new app's tests form two Vitest projects. Those in `app` touch nothing outside the process.
+Those in `database` share one database on the Compose PostgreSQL, created for that run by
+Django's migrations and dropped at its end. Several runs can go on at once, and a run drops what
+an interrupted one left behind. What these tests write is committed, so each one:
+
+- creates its own users and items, with the helpers in `app/test/app-on-database.ts`;
+- reads and changes only its own rows;
+- takes fixed values that must be unique, such as a user's id in a session Django signed or a
+  library title, that no other test uses.
+
+A new test file that needs the database goes in the `database` project's list in
+`app/vitest.config.ts`.
+
+The image smoke test runs `compose.yml` from a temporary directory under its own project name,
+so it never touches the dev stack, and removes its containers, volume and directory afterwards.
+Nothing else is shared.

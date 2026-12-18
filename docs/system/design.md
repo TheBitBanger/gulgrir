@@ -34,8 +34,15 @@ Contracts and Verification bind; Structure describes the system as built.
 | SYS-11  | Django sees the client's original `Host`, and the `X-Forwarded-Proto` the front door received, or `http` when there was none. Allowed hosts, CSRF checks and the secure-proxy setting behave as without the front door. |
 | SYS-11  | If Django refuses the connection, the client gets a 502 at once. |
 | SYS-11, ACC-4 | The new app serves `GET /sign-in`, `GET /assets/*` and every path under `/api/`; every other path reaches Django as above. |
+| ACC-3   | A request under `/api/` with a body over 64 KB (65,536 bytes) answers 413 with `{ "error": "The request is larger than the server accepts." }`, whatever its path and whether or not it declares its length. The app never holds more than the limit in memory, and no route sees the request. A body of exactly 64 KB is accepted. A body on a GET or HEAD request is ignored, whatever its size ([0012](decisions/0012-the-app-limits-sizes-and-a-proxy-limits-rates.md)). |
 | SYS-4   | `GET /healthz` is answered by the new app: 200 when Django answers with a status below 500; 503 when Django refuses the connection or answers 5xx, with a body naming the app that is down. The image's health check calls it, so `docker ps` shows the container as unhealthy; the image never restarts or stops itself because of it. |
 | SYS-11  | A path moves to the new app only when its screen covers everything the Django screen did. A release with no moved paths is valid. |
+
+### Exposure
+
+| Serves  | Contract |
+| ------- | -------- |
+| ACC-3   | The [reverse proxy instructions](../operations/configuration.md#behind-a-reverse-proxy) tell an administrator that the instance belongs behind a VPN or similar access layer, that the app doesn't limit how often someone tries to sign in, and that whoever exposes it anyway makes their proxy rate-limit every path that signs a user in: `/api/session`, and Django's `/login/` and `/admin/login/` until Django is removed. |
 
 ### Data ownership
 
@@ -73,6 +80,16 @@ request listener: the built screens and their assets from `app/dist/web`, and th
 routes. Each screen is a static page that renders in the browser; the server renders no
 HTML. A new screen or route is one more entry in the Hono app and in the front door's list
 of the new app's paths.
+
+The size limit is Hono's own body-limit middleware, registered once for `/api/*` ahead of the
+routes. The limit is fixed, with no setting, because no install has a reason to change it. A
+sign-in is normally under 1 KB. Its longest part is `next`, which comes from the page's URL;
+Node caps a request's headers, URL included, at 16 KB, so `next` fits even when JSON escaping
+doubles it.
+
+The API is likely to grow a route that takes large bodies, such as an upload. It fits as an
+exception where the limit is registered, with its own limit as 0012 describes. No seam is
+built for it now.
 
 ### Start-up
 
@@ -132,12 +149,13 @@ step. Django's static files are collected at build time and served by WhiteNoise
 | Requirement | Signal that brings it back |
 | ----------- | -------------------------- |
 | SYS-10 for tables the new app owns. To settle: its migrations run after Django's and are generated from its own tables only, never from the pulled schema; and deleting a row in Django must not fail on a new table that points to it, since Django cascades deletes in its own code and not in the database. | The first table the new app owns |
+| ACC-3, stronger: the app itself limits how often someone tries to sign in. To settle: it covers Django's `/login/` and `/admin/login/` as well as `/api/session` until Django is removed, and it tells clients apart behind a proxy without trusting an address a client can forge. | Internet-facing installs become supported |
 
 ## Verification
 
 Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 `make smoke-test-image` and by the publish workflow before it pushes anything; the others are in
-`app/test/front-door.test.ts`.
+`app/test/front-door.test.ts`, except SYS-V18.
 
 | ID      | Serves         | Method        | Check |
 | ------- | -------------- | ------------- | ----- |
@@ -158,3 +176,5 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | SYS-V15 | SYS-12         | test          | smoke: every smoke check starts the release image through `compose.yml`, copied unchanged into an empty directory beside an install's `.env`; a release that `compose.yml` no longer starts fails before publishing. |
 | SYS-V16 | SYS-10, SYS-12, SYS-13, SYS-14 | inspection | `compose.yml` holds only the app and database and no container names; its project name and volume key give `gulgrir_pgdata`, the volume the guide's old copy created; every `GULGRIR_*` variable it reads is in the configuration check's list; [install](../operations/install.md) links to it, holds no copy, and never asks to edit it; [backups](../operations/backups.md) gives the backup service as an override. |
 | SYS-V17 | SYS-10, SYS-13 | demonstration | Once, on a dev stack started from the guide's old copy, with data in it and a root-owned `backups/`: follow the guide's switch steps; the old screens show the same data, and `docker compose run --rm backup backup` writes a dump. |
+| SYS-V18 | ACC-3          | test          | `app/test/new-app.test.ts`: "refuses an API request over 64 KB (SYS-V18)": one byte over answers 413 with the contract's body, with and without a declared length, on `/api/session` and on a path with no route; exactly 64 KB is not refused for its size. |
+| SYS-V19 | ACC-3          | inspection    | The reverse proxy instructions in [configuration](../operations/configuration.md#behind-a-reverse-proxy) say the three things the exposure contract names, and the paths they list are all the ones that sign a user in. |

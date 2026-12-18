@@ -64,3 +64,8 @@ GULGRIR_ALLOWED_HOSTS=gulgrir.your-domain.com,your-domain.com
 GULGRIR_CSRF_TRUSTED_ORIGINS=https://gulgrir.your-domain.com,http://your-domain.com:8765
 GULGRIR_BEHIND_HTTPS_PROXY=true
 ```
+
+Keep the instance behind a VPN or a similar access layer, not open to the internet. The app
+doesn't limit how often someone tries to sign in, so anyone who can reach it can keep guessing
+passwords. If you expose it anyway, make your proxy rate-limit `/login/`, `/admin/login/` and
+`/api/session`.

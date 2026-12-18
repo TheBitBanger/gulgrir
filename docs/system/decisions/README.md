@@ -15,3 +15,4 @@ Numbered records of significant choices. Numbers are unique across the repositor
 | [0009](0009-installs-download-the-compose-file-the-project-tests.md) | Installs download the compose file the project runs and tests | accepted |
 | [0010](0010-every-push-is-checked-as-on-the-developers-machine.md) | Every push is checked as on the developer's machine, and releases publish the tested image | accepted |
 | [0011](0011-the-new-app-signs-in-with-django-sessions.md) | The new app signs in with Django's sessions | accepted |
+| [0012](0012-the-app-limits-sizes-and-a-proxy-limits-rates.md) | The app limits request sizes; rate limits are left to a proxy | accepted |

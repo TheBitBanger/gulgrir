@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { getRequestListener } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { secureHeaders } from "hono/secure-headers";
 import type { Env } from "./config.ts";
 import { cleanSessionsDaily, findUser, saveSession } from "./db/accounts.ts";
@@ -12,6 +13,7 @@ import { signInRoutes } from "./sign-in.ts";
 
 const APP = join(import.meta.dirname, "..");
 const BUILT = join(APP, "dist/web");
+const MAX_API_BODY_BYTES = 64 * 1024;
 
 function hasVite(): boolean {
   try {
@@ -48,6 +50,14 @@ export async function createNewApp(server: Server, settings: Env): Promise<Reque
   cleanSessionsDaily(db);
 
   const app = new Hono();
+  // Hono runs handlers in the order they are registered, so this stays ahead of every API route.
+  app.use(
+    "/api/*",
+    bodyLimit({
+      maxSize: MAX_API_BODY_BYTES,
+      onError: (c) => c.json({ error: "The request is larger than the server accepts." }, 413),
+    }),
+  );
   app.route(
     "/",
     signInRoutes({

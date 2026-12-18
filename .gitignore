@@ -9,3 +9,4 @@
 .env
 backups/
 app/dist/
+src/staticfiles/

@@ -27,6 +27,7 @@ Then open `http://localhost:8765`.
 
 | Directory  | Holds                                          |
 | ---------- | ---------------------------------------------- |
+| `app/`     | the TypeScript app that is replacing Django    |
 | `src/`     | the Django project (`gulgrir`) and app (`tracker`) |
 | `docker/`  | the image's Dockerfile and entrypoint          |
 | `scripts/` | build helpers                                  |

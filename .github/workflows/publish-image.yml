@@ -1,88 +1,95 @@
 name: Publish GHCR Image
 
 on:
-  push:
-    tags:
-      - "r*"
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Tag to publish (e.g., r3)"
-        required: false
+
+concurrency:
+  group: publish-image
+  cancel-in-progress: false
 
 permissions:
-  contents: read
+  contents: write
   packages: write
+  actions: read
+
+env:
+  IMAGE: ghcr.io/thebitbanger/gulgrir
 
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      - name: Checkout dev
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          ref: dev
           fetch-depth: 0
 
-      - name: Resolve tag and validate branch
+      - name: Refuse an unchecked commit and pick the release number
         id: resolve
         shell: bash
         env:
-          INPUT_TAG: ${{ inputs.tag }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          TAG="${GITHUB_REF_NAME}"
-          if [[ "${GITHUB_REF_TYPE}" != "tag" && -n "${INPUT_TAG}" ]]; then
-            TAG="${INPUT_TAG}"
-            git fetch --tags
-            git checkout "tags/${TAG}"
-          fi
-
-          if [[ -z "${TAG}" ]]; then
-            echo "No tag provided or detected."
+          if [[ "${GITHUB_REF}" != refs/heads/dev ]]; then
+            echo "Run this workflow from dev: gh workflow run publish-image.yml --ref dev"
             exit 1
           fi
 
-          if [[ ! "${TAG}" =~ ^r[1-9][0-9]*$ ]]; then
-            echo "Unsupported tag format: ${TAG}. Releases are tagged rN (r1, r2, ...)."
+          SHA=$(git rev-parse HEAD)
+          PASSED=$(gh run list --workflow check.yml --commit "${SHA}" --status success --json databaseId --jq length)
+          if [[ "${PASSED}" -eq 0 ]]; then
+            echo "The check workflow has not passed on ${SHA}, the head of dev."
             exit 1
           fi
 
-          git fetch --no-tags origin dev
-          if ! git merge-base --is-ancestor HEAD origin/dev; then
-            echo "Tag ${TAG} must point to a commit reachable from origin/dev."
-            exit 1
-          fi
-
+          # Tags before r1 (v0.x) used another scheme and are ignored.
+          LAST=$(git tag --list 'r*' | sed -n 's/^r\([1-9][0-9]*\)$/\1/p' | sort -n | tail -1)
+          TAG="r$(( ${LAST:-0} + 1 ))"
+          echo "Releasing ${SHA} as ${TAG}."
           {
-            echo "image_tags<<EOF"
-            echo "ghcr.io/thebitbanger/gulgrir:dev"
-            echo "ghcr.io/thebitbanger/gulgrir:${TAG}"
-            echo "EOF"
-            echo "revision=$(git rev-parse HEAD)"
+            echo "tag=${TAG}"
+            echo "revision=${SHA}"
           } >> "${GITHUB_OUTPUT}"
 
-      - name: Smoke test the image
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Build the image once, without pushing
+        uses: docker/build-push-action@ca052bb54ab0790a636c9b5f226502c73d547a25 # v5.4.0
+        with:
+          context: .
+          file: docker/app/Dockerfile
+          target: runtime
+          load: true
+          push: false
+          provenance: true
+          sbom: true
+          tags: ${{ env.IMAGE }}:${{ steps.resolve.outputs.tag }}
+          labels: |
+            org.opencontainers.image.version=${{ steps.resolve.outputs.tag }}
+            org.opencontainers.image.source=${{ github.repositoryUrl }}
+            org.opencontainers.image.revision=${{ steps.resolve.outputs.revision }}
+
+      - name: Smoke test that image
+        env:
+          SMOKE_IMAGE: ${{ env.IMAGE }}:${{ steps.resolve.outputs.tag }}
         run: make smoke-test-image
 
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
-
       - name: Log in to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
-        uses: docker/build-push-action@v5
-        with:
-          context: .
-          file: docker/app/Dockerfile
-          target: runtime
-          push: true
-          provenance: true
-          sbom: true
-          tags: ${{ steps.resolve.outputs.image_tags }}
-          labels: |
-            org.opencontainers.image.source=${{ github.repositoryUrl }}
-            org.opencontainers.image.revision=${{ steps.resolve.outputs.revision }}
+      - name: Push the tested image and tag the commit
+        env:
+          TAG: ${{ steps.resolve.outputs.tag }}
+          SHA: ${{ steps.resolve.outputs.revision }}
+        run: |
+          docker tag "${IMAGE}:${TAG}" "${IMAGE}:dev"
+          docker push "${IMAGE}:${TAG}"
+          docker push "${IMAGE}:dev"
+          git push origin "${SHA}:refs/tags/${TAG}"

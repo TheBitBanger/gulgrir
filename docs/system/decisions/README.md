@@ -9,7 +9,8 @@ Numbered records of significant choices. Numbers are unique across the repositor
 | [0003](0003-strangler-migration-on-shared-database.md)  | Strangler migration on a shared database   | accepted              |
 | [0004](0004-pwa-first-for-phones.md)                    | Phones get an installable web app first    | accepted              |
 | [0005](0005-one-image-with-the-new-app-as-front-door.md) | One image, with the new app as the front door | accepted |
-| [0006](0006-one-check-target-with-biome.md)             | One check target, with Biome for the TypeScript app | accepted |
+| [0006](0006-one-check-target-with-biome.md)             | One check target, with Biome for the TypeScript app | accepted; single target and warning audits superseded by 0010 |
 | [0007](0007-compose-maps-database-settings.md)          | The compose file maps database settings to the database and backup services | accepted |
 | [0008](0008-django-reads-the-new-setting-names.md)     | Django reads the new setting names, falling back to the old ones | accepted |
 | [0009](0009-installs-download-the-compose-file-the-project-tests.md) | Installs download the compose file the project runs and tests | accepted |
+| [0010](0010-every-push-is-checked-as-on-the-developers-machine.md) | Every push is checked as on the developer's machine, and releases publish the tested image | accepted |

@@ -6,7 +6,7 @@ Releases are numbered `r1`, `r2`, … with no padding; version sort (`git tag
 
 | Channel   | Gets a release                                   | Image tags            |
 | --------- | ------------------------------------------------ | --------------------- |
-| `dev`     | when `rN` is tagged on `dev`                     | `:dev`, `:rN`         |
+| `dev`     | when the publish workflow releases `dev`         | `:dev`, `:rN`         |
 | `latest`  | when `rN` is promoted after days of daily use    | `:latest`             |
 
 Promotion re-points `:latest` at the image `rN` already published, without rebuilding, so
@@ -19,8 +19,13 @@ stable is exactly what ran on `dev`. It also fast-forwards `master` to `rN`, so
    rehearse on a copy of the production backup
    ([restoring it into dev](environment.md#restore-a-production-backup)) if the release
    changes data or routing.
-2. Tag and push: `git tag rN && git push origin rN`. The publish workflow refuses a tag
-   that isn't `rN` or isn't on `dev`.
+2. Push to `dev`, wait for its check run to pass, and start the release:
+   `gh workflow run publish-image.yml --ref dev`. Without `--ref dev`, GitHub runs the
+   workflow as `master` has it, which refuses. The workflow takes the head of `dev` and refuses it
+   unless the check workflow passed on that commit. It picks the next number `rN`, builds
+   the image once, labelled version `rN`, and smoke-tests it on the runner. Only if that
+   passes does it push that same image as `:rN` and `:dev` and tag the commit `rN`. A
+   failure pushes nothing and spends no number; one release runs at a time.
 3. Pull `:dev` on the server and use it.
 4. Check where `:latest` is (`git describe --tags origin/master`). If an earlier release
    has had a few days of daily use without problems, promote it:

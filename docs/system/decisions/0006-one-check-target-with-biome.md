@@ -1,6 +1,6 @@
 # 0006. One check target, with Biome for the TypeScript app
 
-- Status: accepted
+- Status: accepted; its single target and warning-only audits superseded by [0010](0010-every-push-is-checked-as-on-the-developers-machine.md)
 - Date: 2026-10-11
 
 ## Context

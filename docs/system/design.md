@@ -97,7 +97,8 @@ Neither names its containers, so the smoke test can run `compose.yml` beside the
 smoke test copies it into a temporary directory, as an install downloads it. It builds the
 image under `compose.yml`'s image name with a local-only tag and pins that tag with
 `GULGRIR_VERSION`, as an install pins a release, so `compose.yml`'s image line is exercised
-too. Its only override shortens the image's health-check interval, which `compose.yml`
+too. In the publish workflow it pins the image the workflow just built, under its release
+tag, before anything is pushed. Its only override shortens the image's health-check interval, which `compose.yml`
 doesn't set. It runs under its own project name, so it never touches the dev stack's volume.
 
 Optional parts are the administrator's override, documented in the guide; `compose.yml`
@@ -114,7 +115,7 @@ WhiteNoise.
 ## Verification
 
 Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
-`make smoke-test-image` and before every publish; the others are in
+`make smoke-test-image` and by the publish workflow before it pushes anything; the others are in
 `app/test/front-door.test.ts`.
 
 | ID      | Serves         | Method        | Check |

@@ -3,6 +3,7 @@
 How to work on gulgrir.
 
 - [environment.md](environment.md) — running the stack, Django commands, dependencies, CSS
-- [testing.md](testing.md) — `make check`, kinds of verification, the test database
+- [checks.md](checks.md) — `make check`, the image smoke test, CI, the pre-push hook, kinds of verification
+- [dependencies.md](dependencies.md) — lockfiles, minimum release age, updates, pinning
 - [code-style.md](code-style.md) — conventions the linters don't enforce
 - [releasing.md](releasing.md) — tags and the images they publish

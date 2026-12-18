@@ -1,0 +1,3 @@
+#!/bin/sh
+# Refuses the push unless every check passes (docs/development/checks.md).
+exec make check

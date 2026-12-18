@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # Image smoke test: builds the release image, starts it through compose.yml on a fresh
-# database, and checks it the way an install would see it. Runs on the host.
+# database, and checks it the way an install would see it. Runs on the host. With
+# SMOKE_IMAGE=ghcr.io/thebitbanger/gulgrir:<tag>, tests that image instead and keeps it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 name=gulgrir-smoke-$$
 # Built under compose.yml's own image name with a local-only tag, so pinning that tag in .env
 # makes compose.yml's image line resolve to it.
-image=ghcr.io/thebitbanger/gulgrir:$name
+repo=ghcr.io/thebitbanger/gulgrir
+image=${SMOKE_IMAGE:-$repo:$name}
+if [ -n "${SMOKE_IMAGE:-}" ] && { [[ $image != "$repo":* ]] || ! docker image inspect "$image" >/dev/null 2>&1; }; then
+  echo "SMOKE_IMAGE must name an image on this host as $repo:<tag>; got: $image" >&2
+  exit 1
+fi
 port=${SMOKE_PORT:-18765}
 dir=$(mktemp -d)
 status=0
@@ -16,7 +22,7 @@ compose() { (cd "$dir" && docker compose -p "$name" "$@"); }
 
 cleanup() {
   compose down -v >/dev/null 2>&1 || true
-  docker image rm "$image" >/dev/null 2>&1 || true
+  [ -n "${SMOKE_IMAGE:-}" ] || docker image rm "$image" >/dev/null 2>&1 || true
   rm -rf "$dir"
 }
 trap cleanup EXIT
@@ -43,7 +49,7 @@ within() {
   return 1
 }
 
-docker build -q -f docker/app/Dockerfile --target runtime -t "$image" . >/dev/null
+[ -n "${SMOKE_IMAGE:-}" ] || docker build -q -f docker/app/Dockerfile --target runtime -t "$image" . >/dev/null
 
 # As an install: compose.yml unchanged in an empty directory, beside a .env holding only
 # secrets, the first superuser, the port and a pinned version (SYS-V15). The override only
@@ -54,7 +60,7 @@ GULGRIR_DB_PASSWORD=smoke
 GULGRIR_ADMIN_USER=smoke
 GULGRIR_ADMIN_PASSWORD=smoke-password
 GULGRIR_PORT=$port
-GULGRIR_VERSION=$name
+GULGRIR_VERSION=${image#"$repo":}
 EOF
 cat >"$dir/compose.override.yml" <<EOF
 services:

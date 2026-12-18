@@ -8,6 +8,13 @@ dev stack has no backup service. The app listens on 8765
 (`GULGRIR_PORT`), and Compose reads `.env` as described in
 [configuration](../operations/configuration.md).
 
+After cloning, turn on the repository's pre-push hook, which runs `make check` before every
+push ([checks](checks.md#before-every-push)):
+
+```
+git config core.hooksPath .githooks
+```
+
 | Task                                  | Command            |
 | ------------------------------------- | ------------------ |
 | Start db and app                      | `make dev-up`      |
@@ -50,15 +57,6 @@ make dev-up
 
 `backups/` is ignored by git. Migrations newer than the dump apply when the app starts.
 
-## Dependencies
-
-The new app's packages are managed with pnpm in `app/`. In the dev container they live in
-their own volume over `app/node_modules`, so packages built for the host and for the
-container never mix; `make check` installs them there from the lockfile.
-
-Python dependencies are managed with Poetry on the host (`poetry install`, `poetry lock`).
-Don't run Poetry inside the dev container: the bind mount exposes the host's `.venv`, and
-Poetry in the container replaces it with one the host can't use.
 
 ## CSS
 

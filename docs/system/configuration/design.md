@@ -12,7 +12,7 @@ defaults, their old names and how their values are read are listed in
 | SYS-11        | A renamed setting still works under its old name, which is reported as deprecated. When both names are set, the new one wins. An empty value counts as unset. |
 | SYS-11        | Django reads each setting it uses from its `GULGRIR_*` name, else from its old name, else from its default ([0008](../decisions/0008-django-reads-the-new-setting-names.md)). Django gains no new settings; a setting added from now on belongs to the new app. A Django command run by hand in the container therefore sees the same values as start-up. |
 | SYS-11        | At start-up the check hands Django every setting under its `GULGRIR_*` name, resolved as above. `GULGRIR_DEBUG` and `GULGRIR_BEHIND_HTTPS_PROXY` are passed as `true` or `false`, and `GULGRIR_ENV` as `production`, `staging` or `dev`, matching the report's reading. Every other value is passed exactly as written. |
-| SYS-4         | Secrets and `GULGRIR_ADMIN_USER` have no default; every other setting has one. `GULGRIR_SECRET_KEY` and `GULGRIR_DB_PASSWORD` are required. `GULGRIR_ADMIN_USER` and `GULGRIR_ADMIN_PASSWORD` are needed only to create the first superuser (ACC-S1). |
+| SYS-4         | Secrets and `GULGRIR_ADMIN_USER` have no default; every other setting has one. `GULGRIR_SECRET_KEY` and `GULGRIR_DB_PASSWORD` are required. `GULGRIR_ADMIN_USER` and `GULGRIR_ADMIN_PASSWORD` are needed only to create the first superuser ([accounts](../accounts/design.md#first-administrator)). |
 | CFG-1         | Before either app starts, the log shows one line per setting with columns `SETTING`, `DEFAULT`, `OVERRIDE`, `IN EFFECT` and `NOTE`. When a setting with fixed meanings is written in a form the list doesn't name, `NOTE` says how it was read; start-up continues. |
 | CFG-1         | The report says what to change. A setting given under its old name only is noted as deprecated, with the new name to rename it to. A setting given under both names is noted with the old name as ignored and to be deleted. An unknown `GULGRIR_*` variable is flagged, naming the closest known setting when one is a letter or two away. An unknown variable's value is never shown. |
 | CFG-1         | Start-up stops when a required secret is missing or `GULGRIR_DB_PORT` is not a whole number from 1 to 65535. The report still prints, and its last line names each variable at fault and why. For a missing secret it gives a command that generates one using only `A-Z a-z 0-9 - _`. |
@@ -63,7 +63,7 @@ Unknown `GULGRIR_*` variables are listed by name only, with the closest setting 
 edit distance of two. Faults go on the report's last line, so a log tail shows them.
 
 The first superuser is not the check's concern: `createsuperuser_if_none` refuses to start
-when none exists and its credentials are missing (ACC-S1), because only Django knows
+when none exists and its credentials are missing ([accounts](../accounts/design.md#first-administrator)), because only Django knows
 whether a superuser exists.
 
 ## Verification

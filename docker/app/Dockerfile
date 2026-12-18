@@ -51,11 +51,20 @@ RUN curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEA
     && tar -xzf /tmp/gitleaks.tar.gz -C /tmp && mv /tmp/gitleaks /usr/local/bin/gitleaks && chmod +x /usr/local/bin/gitleaks && rm -f /tmp/gitleaks.tar.gz
 
 
+FROM base AS web
+
+COPY ./app/package.json ./app/pnpm-lock.yaml ./app/pnpm-workspace.yaml ./app/tsconfig.json ./app/
+RUN pnpm -C app install --frozen-lockfile
+COPY ./app/web ./app/web
+RUN pnpm -C app exec vite build web
+
+
 FROM runtime-deps AS runtime
 
 COPY ./app/package.json ./app/pnpm-lock.yaml ./app/pnpm-workspace.yaml ./app/
 RUN pnpm -C app install --prod --frozen-lockfile
 COPY ./app/src ./app/src
+COPY --from=web /app/app/dist/web ./app/dist/web
 COPY ./src ./src
 COPY ./docker/app/entrypoint.sh /app/docker/app/entrypoint.sh
 
@@ -69,9 +78,10 @@ FROM qa-deps AS qa
 
 RUN npm install -g stylelint@16.10.0 stylelint-config-standard@36.0.1 postcss@8.5.12 postcss-html@1.8.1
 
-COPY ./app/package.json ./app/pnpm-lock.yaml ./app/pnpm-workspace.yaml ./app/
-RUN pnpm -C app install --prod --frozen-lockfile
+COPY ./app/package.json ./app/pnpm-lock.yaml ./app/pnpm-workspace.yaml ./app/tsconfig.json ./app/
+RUN pnpm -C app install --frozen-lockfile
 COPY ./app/src ./app/src
+COPY ./app/web ./app/web
 COPY ./src ./src
 COPY ./docker/app/entrypoint.sh /app/docker/app/entrypoint.sh
 

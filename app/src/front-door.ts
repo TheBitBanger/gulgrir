@@ -1,7 +1,12 @@
-// Passes every request through to Django untouched, except /healthz (decision 0005).
-import { createServer, request, type Server } from "node:http";
+// Passes every request through to Django untouched, except /healthz and the paths the new app
+// serves (decision 0005).
+import { createServer, type RequestListener, request, type Server } from "node:http";
+import { checkConfig } from "./config.ts";
+import { createNewApp } from "./new-app.ts";
 
-export function createFrontDoor(djangoOrigin: string): Server {
+const NEW_APP_PATHS = /^\/(sign-in$|assets\/|api\/)/;
+
+export function createFrontDoor(djangoOrigin: string, newApp?: RequestListener): Server {
   const { hostname, port } = new URL(djangoOrigin);
 
   return createServer((req, res) => {
@@ -17,6 +22,10 @@ export function createFrontDoor(djangoOrigin: string): Server {
         res.end(`django is down: ${error.message}\n`);
       });
       probe.end();
+      return;
+    }
+    if (newApp && NEW_APP_PATHS.test(req.url?.split("?")[0] ?? "")) {
+      newApp(req, res);
       return;
     }
 
@@ -40,10 +49,18 @@ export function createFrontDoor(djangoOrigin: string): Server {
 }
 
 if (import.meta.main) {
-  const [listenPort, djangoOrigin] = process.argv.slice(2);
-  createFrontDoor(djangoOrigin ?? "").listen(Number(listenPort), () =>
-    console.error(`Front door listening on ${listenPort}, passing through to ${djangoOrigin}`),
-  );
   // As PID 1, Node ignores SIGTERM unless it handles it.
   process.once("SIGTERM", () => process.exit(0));
+
+  const [listenPort, djangoOrigin = ""] = process.argv.slice(2);
+  const { ok, report, djangoEnv: settings } = checkConfig(process.env);
+  if (!ok) {
+    console.error(report.join("\n"));
+    process.exit(1);
+  }
+  const server = createFrontDoor(djangoOrigin, (req, res) => newApp(req, res));
+  const newApp = await createNewApp(server, settings);
+  server.listen(Number(listenPort), () =>
+    console.error(`Front door listening on ${listenPort}, passing through to ${djangoOrigin}`),
+  );
 }

@@ -1,6 +1,6 @@
 # 0003. Strangler migration on a shared database
 
-- Status: accepted
+- Status: accepted; the two sign-ins in its consequences superseded by [0011](0011-the-new-app-signs-in-with-django-sessions.md)
 - Date: 2026-10-07
 
 ## Context
@@ -17,8 +17,7 @@ not acceptable (SYS-10). Awkward intermediate states during the move are accepta
 ## Decision
 
 The new app runs next to Django against the same PostgreSQL database. A reverse proxy routes
-each path to whichever app currently serves it. Screens move over one slice at a time,
-starting with metadata matching on the library.
+each path to whichever app currently serves it. Screens move over one slice at a time.
 
 1. **One schema owner at a time.** Django's migrations own the existing tables until
    handover. The new app reads and writes their rows, using a Drizzle schema generated from

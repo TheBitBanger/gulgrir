@@ -8,6 +8,7 @@ services:
     volumes:
       - ./src:/app/src
       - ./app/src:/app/app/src
+      - ./app/web:/app/app/web
       - .:/workspace
       - app_node_modules:/workspace/app/node_modules
     environment:

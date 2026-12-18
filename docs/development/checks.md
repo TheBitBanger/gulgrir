@@ -31,6 +31,7 @@ shows a check's output only when it fails.
 | lint             | ruff, djlint, stylelint; Biome for the new app, with warnings as errors |
 | format           | `ruff format --check`; Biome for the new app |
 | types            | mypy; `tsc` for the new app |
+| build            | Vite builds the new app's screens into a temporary folder |
 | Django           | `check --deploy` |
 | secrets          | gitleaks, over the staged changes and over every commit in history |
 | dependencies     | the new app installs from its lockfile; `pnpm audit` |

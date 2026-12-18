@@ -80,6 +80,21 @@ app=$(compose ps -q app)
 
 healthz() { curl -fsS "http://127.0.0.1:$port/healthz"; }
 login_page() { curl -fsS -o /dev/null "http://127.0.0.1:$port/login/"; }
+answers_200() { [ "$(curl -sS -o /dev/null -w '%{http_code}' "$@")" = 200 ]; }
+sign_in_screen() {
+  local html assets asset
+  html=$(curl -fsS "http://127.0.0.1:$port/sign-in") || return 1
+  assets=$(grep -oE '/assets/[^"]+' <<<"$html") || { echo "/sign-in names no assets" >&2; return 1; }
+  for asset in $assets; do
+    answers_200 "http://127.0.0.1:$port$asset" || { echo "$asset does not answer 200" >&2; return 1; }
+  done
+}
+# Signs in as .env's administrator; Django redirects a visitor it doesn't recognize.
+sign_in_opens_django() {
+  curl -fsS -o /dev/null -c "$dir/cookies" --json '{"username":"smoke","password":"smoke-password"}' \
+    "http://127.0.0.1:$port/api/session" || return 1
+  answers_200 -b "$dir/cookies" "http://127.0.0.1:$port/my/items/"
+}
 logs() { docker logs "$app" 2>&1; }
 health() { docker inspect -f '{{.State.Health.Status}}' "$app"; }
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$app")" = true ]; }
@@ -101,6 +116,8 @@ for pid in filter(str.isdigit, os.listdir("/proc")):
 
 check "the new app answers /healthz on the mapped port (SYS-V1)" within 90 healthz
 check "Django answers through the front door (SYS-V2)" login_page
+check "the sign-in screen is served (ACC-V4)" sign_in_screen
+check "signing in on the new app opens Django's pages (ACC-V4)" sign_in_opens_django
 check "the configuration report is in the container log (SYS-V6)" sh -c "docker logs $app 2>&1 | grep -q 'IN EFFECT'"
 check "gunicorn's output is in the container log (SYS-V6)" sh -c "docker logs $app 2>&1 | grep -q 'Listening at'"
 check "the image's health check reports healthy (SYS-V12)" within 30 is_health healthy

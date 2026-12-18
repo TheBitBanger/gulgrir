@@ -22,9 +22,16 @@ git config core.hooksPath .githooks
 
 The dev container starts like an install's, through the image's entrypoint
 ([design](../system/design.md#start-up)): gunicorn behind the new app's front
-door. Because `GULGRIR_DEBUG` is true, gunicorn reloads when a file under `src/` changes and
-Node restarts when one under `app/src/` does; both are bind-mounted. A change to the
-entrypoint, the Dockerfile or dependencies needs `make dev-build`.
+door. Because `GULGRIR_DEBUG` is true, changes show up as you save them:
+
+| You edit       | What happens |
+| -------------- | ------------ |
+| `app/web/`     | The open page updates in place and keeps what you typed. |
+| `app/src/`     | Node restarts and the open page reloads. |
+| Python in `src/` | gunicorn restarts; reload the page. |
+
+All three are bind-mounted. A change to the entrypoint, the Dockerfile or dependencies needs
+`make dev-build`.
 
 Migrations run when the app container starts. The first start on an empty database also
 creates a superuser, and stops unless `.env` sets `GULGRIR_ADMIN_USER` and
@@ -41,6 +48,13 @@ docker compose -f compose.yml -f compose.dev.yml exec app python /app/src/manage
 
 `makemigrations` needs the bind mount so new migration files land on the host.
 
+After a migration changes a table the new app uses, regenerate its schema from the dev
+database and commit the result unedited:
+
+```
+docker compose -f compose.yml -f compose.dev.yml exec -w /workspace app pnpm -C app db:pull
+```
+
 ## Restore a production backup
 
 A release rehearsal runs on a copy of production's data. The dumps are `pg_dump` custom
@@ -56,15 +70,3 @@ make dev-up
 ```
 
 `backups/` is ignored by git. Migrations newer than the dump apply when the app starts.
-
-
-## CSS
-
-Tailwind compiles `src/tracker/static/tracker/css/tailwind.css` into `app.css`:
-
-```
-npm run build:css
-npm run watch:css
-```
-
-Templates and static assets live under `src/tracker/templates` and `src/tracker/static`.

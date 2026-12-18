@@ -49,6 +49,8 @@ run "pnpm audit" pnpm -C app audit --audit-level high
 run "biome" pnpm -C app lint
 run "tsc" pnpm -C app typecheck
 run "app tests" pnpm -C app test
+web_build=$(mktemp -d)
+run "web build" pnpm -C app exec vite build web --outDir "$web_build" --emptyOutDir
 
-rm -f "$log"
+rm -rf "$log" "$web_build"
 exit $status

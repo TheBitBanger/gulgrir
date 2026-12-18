@@ -37,6 +37,9 @@ first run the entrypoint creates a superuser from `GULGRIR_ADMIN_USER` /
 `GULGRIR_ADMIN_PASSWORD`, and stops if either is missing; the Django admin is an
 operational fallback, not the product UI.
 
+If the sign-in screen doesn't work, sign in at `http://localhost:8765/login/` instead: the
+previous screen stays available and signs you in to the whole app.
+
 A reverse proxy in front is optional and not bundled; see
 [configuration](configuration.md#behind-a-reverse-proxy).
 

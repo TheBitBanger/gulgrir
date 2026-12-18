@@ -178,6 +178,10 @@ STORAGES = {
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
-LOGIN_URL = "/login/"
+# The new app serves /sign-in and creates the same sessions, with this same age:
+# docs/system/accounts/design.md.
+LOGIN_URL = "/sign-in"
 LOGIN_REDIRECT_URL = "/my/items/"
-LOGOUT_REDIRECT_URL = "/login/"
+LOGOUT_REDIRECT_URL = "/sign-in"
+SESSION_COOKIE_AGE = 7 * 24 * 60 * 60
+SESSION_SAVE_EVERY_REQUEST = True

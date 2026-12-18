@@ -24,7 +24,7 @@ Contracts and Verification bind; Structure describes the system as built.
 | SYS-10         | Starting a release on a database last used by the previous release keeps every row of every existing table, and the old screens show it as before. |
 | SYS-10         | Migrations apply on start, before the app serves requests. |
 | SYS-4          | Everything both apps write to standard output and standard error appears in the container log, Django's as before. |
-| SYS-11         | With `GULGRIR_DEBUG` true, each app restarts itself when its source files change; otherwise neither watches its files. |
+| SYS-11         | With `GULGRIR_DEBUG` true, each app restarts itself when its source files change, and, in the dev image, an edited screen of the new app changes in the open page without a reload; otherwise nothing watches its files. |
 
 ### Routing
 
@@ -33,6 +33,7 @@ Contracts and Verification bind; Structure describes the system as built.
 | SYS-11  | A request for a path the new app does not serve reaches Django with its method, path, query, headers and body, and the client gets Django's response unchanged: status, headers (every `Set-Cookie` included), redirects not followed, and body. |
 | SYS-11  | Django sees the client's original `Host`, and the `X-Forwarded-Proto` the front door received, or `http` when there was none. Allowed hosts, CSRF checks and the secure-proxy setting behave as without the front door. |
 | SYS-11  | If Django refuses the connection, the client gets a 502 at once. |
+| SYS-11, ACC-4 | The new app serves `GET /sign-in`, `GET /assets/*` and every path under `/api/`; every other path reaches Django as above. |
 | SYS-4   | `GET /healthz` is answered by the new app: 200 when Django answers with a status below 500; 503 when Django refuses the connection or answers 5xx, with a body naming the app that is down. The image's health check calls it, so `docker ps` shows the container as unhealthy; the image never restarts or stops itself because of it. |
 | SYS-11  | A path moves to the new app only when its screen covers everything the Django screen did. A release with no moved paths is valid. |
 
@@ -41,6 +42,7 @@ Contracts and Verification bind; Structure describes the system as built.
 | Serves  | Contract |
 | ------- | -------- |
 | SYS-10  | The new app never creates, alters or drops a table Django's migrations own. Its own migrations touch only its own tables. |
+| SYS-10, ACC-5 | Of Django's tables, the new app reads `auth_user`, updates its `last_login`, inserts into `django_session` and deletes its expired rows ([accounts](accounts/design.md#sessions-shared-with-django)). It writes no other Django table. |
 
 ## Structure
 
@@ -53,7 +55,8 @@ Both run in one container image. Stack choices are in [decisions/](decisions/REA
 | `src/gulgrir/`      | project settings and URL root                            |
 | `src/tracker/`      | the single app: models, views, services, templates, static |
 | `src/manage.py`     | Django entry point                                       |
-| `app/`              | the new TypeScript app: the [configuration](configuration/design.md) check and the front door |
+| `app/src/`          | the new app's server: the [configuration](configuration/design.md) check, the front door, and its routes |
+| `app/web/`          | the new app's screens, built by Vite ([UI](../development/ui.md)) |
 | `docker/app/`       | Dockerfile and the entrypoint that starts both apps      |
 
 ### Two processes, one front door
@@ -64,6 +67,12 @@ request through to gunicorn, which serves Django on `127.0.0.1:8000` inside the 
 module streaming raw headers and bodies both ways, so nothing is merged, decompressed or
 followed. It answers `/healthz` itself by requesting Django's `/login/`, and the image's
 `HEALTHCHECK` calls it.
+
+The paths the new app serves go to a Hono app instead, through `@hono/node-server`'s
+request listener: the built screens and their assets from `app/dist/web`, and the API
+routes. Each screen is a static page that renders in the browser; the server renders no
+HTML. A new screen or route is one more entry in the Hono app and in the front door's list
+of the new app's paths.
 
 ### Start-up
 
@@ -79,9 +88,13 @@ and then, in order:
 | 5    | Starts gunicorn in the background                                                      | the front door answers 502 |
 | 6    | Replaces itself with the front door, which becomes the container's main process        | the container exits  |
 
-With `GULGRIR_DEBUG` true, gunicorn gets `--reload` and Node `--watch`. Both write to the
-container log. Nothing restarts gunicorn if it dies: the front door keeps answering 502 and
-the health check turns unhealthy, so the failure stays visible.
+With `GULGRIR_DEBUG` true, gunicorn gets `--reload` and Node `--watch`. When the image also
+carries Vite, as only the `qa` image does, the front door's process runs Vite's dev server
+inside itself and serves the screens from it instead of from `app/dist/web`: same paths,
+same port, with the hot-reload connection on that port too. Development therefore doesn't
+run the built screens; `make check` builds them and the smoke test serves them. Everything
+writes to the container log. Nothing restarts gunicorn if it dies: the front door keeps
+answering 502 and the health check turns unhealthy, so the failure stays visible.
 
 ### Compose files
 
@@ -107,10 +120,18 @@ stays the required stack. None ships yet, so no seam is needed.
 ### Image
 
 Node and pnpm are installed in the Dockerfile's `base` stage, so the `runtime` and `qa`
-images both carry them; the CSS linters are installed only in `qa`. The image installs the
-new app's production dependencies and runs its `.ts` files directly with Node's type
-stripping, with no build step. Static files are collected at build time and served by
-WhiteNoise.
+images both carry them; the CSS linters are installed only in `qa`. A `web` stage installs
+all of the new app's dependencies and builds the screens with Vite; the `runtime` image
+copies the result to `app/dist/web` and installs only production dependencies, since the
+screens' libraries are bundled. The `qa` image installs every dependency, so it can serve
+them live. The server's `.ts` files run directly with Node's type stripping, with no build
+step. Django's static files are collected at build time and served by WhiteNoise.
+
+## Not yet designed
+
+| Requirement | Signal that brings it back |
+| ----------- | -------------------------- |
+| SYS-10 for tables the new app owns. To settle: its migrations run after Django's and are generated from its own tables only, never from the pulled schema; and deleting a row in Django must not fail on a new table that points to it, since Django cascades deletes in its own code and not in the database. | The first table the new app owns |
 
 ## Verification
 
@@ -126,14 +147,14 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | SYS-V4  | SYS-10         | demonstration | Rehearsal: restore a copy of the production backup into dev, start the release on it, and compare row counts of every table and the old screens with the previous release. |
 | SYS-V5  | SYS-10         | inspection    | The entrypoint runs `migrate` in the foreground under `set -e` before starting either server. |
 | SYS-V6  | SYS-4          | test          | smoke: "the configuration report is in the container log (SYS-V6)" and "gunicorn's output is in the container log (SYS-V6)" |
-| SYS-V7  | SYS-11         | demonstration | Once: in the dev stack with `GULGRIR_DEBUG` true, edit a file under `src/` and one under `app/src/`; the log shows gunicorn and Node restarting. With it false, neither restarts. |
+| SYS-V7  | SYS-11         | demonstration | Once: in the dev stack with `GULGRIR_DEBUG` true, edit a Python file under `src/` and a file under `app/src/`; the log shows gunicorn and Node restarting. With a username typed on `/sign-in`, edit the screen's component and then its styles; the open page shows both changes and keeps the username. With it false, none of this happens. |
 | SYS-V8  | SYS-11         | test          | "a path the new app does not serve reaches Django (SYS-V8)" |
 | SYS-V9  | SYS-11         | test          | "Django sees the request as the client sent it (SYS-V9)" |
 | SYS-V10 | SYS-11         | test          | "Django not answering (SYS-V10)" |
 | SYS-V11 | SYS-4          | test          | "GET /healthz (SYS-V11)" |
 | SYS-V12 | SYS-4          | test          | smoke: "the image's health check reports healthy (SYS-V12)", "with Django dead the health check reports unhealthy (SYS-V12)" and "with Django dead the container keeps running (SYS-V12)" |
 | SYS-V13 | SYS-11         | inspection    | Every path the new app serves has a screen covering everything its Django screen did. |
-| SYS-V14 | SYS-10         | inspection    | The new app has no database code; once it gets a table, this becomes a test. |
+| SYS-V14 | SYS-10         | inspection    | The new app ships no migrations, its schema file is the unedited output of `drizzle-kit pull`, and its queries write only what the data-ownership contract names. Once it gets a table, this becomes a test. |
 | SYS-V15 | SYS-12         | test          | smoke: every smoke check starts the release image through `compose.yml`, copied unchanged into an empty directory beside an install's `.env`; a release that `compose.yml` no longer starts fails before publishing. |
 | SYS-V16 | SYS-10, SYS-12, SYS-13, SYS-14 | inspection | `compose.yml` holds only the app and database and no container names; its project name and volume key give `gulgrir_pgdata`, the volume the guide's old copy created; every `GULGRIR_*` variable it reads is in the configuration check's list; [install](../operations/install.md) links to it, holds no copy, and never asks to edit it; [backups](../operations/backups.md) gives the backup service as an override. |
 | SYS-V17 | SYS-10, SYS-13 | demonstration | Once, on a dev stack started from the guide's old copy, with data in it and a root-owned `backups/`: follow the guide's switch steps; the old screens show the same data, and `docker compose run --rm backup backup` writes a dump. |

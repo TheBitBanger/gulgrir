@@ -17,6 +17,8 @@ SETTING_NAMES = {
 
 
 class SuperuserBootstrapTests(TestCase):
+    """ACC-V1: start-up creates the first administrator, or says what is missing."""
+
     def bootstrap(self, **env: str) -> None:
         names = {*SETTING_NAMES, *SETTING_NAMES.values()}
         clean = {k: v for k, v in os.environ.items() if k not in names}

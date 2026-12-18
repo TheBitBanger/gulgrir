@@ -24,6 +24,7 @@ Contracts and Verification bind; Structure describes the system as built.
 | SYS-10         | Starting a release on a database last used by the previous release keeps every row of every existing table, and the old screens show it as before. |
 | SYS-10         | Migrations apply on start, before the app serves requests. |
 | SYS-4          | Everything both apps write to standard output and standard error appears in the container log, Django's as before. |
+| SYS-4          | Django's own log reaches the container log whether `GULGRIR_DEBUG` is true or false, each event once: a page that fails with a 500, with its traceback; and a request Django refuses, with the reason, such as a host missing from `GULGRIR_ALLOWED_HOSTS` or an origin missing from `GULGRIR_CSRF_TRUSTED_ORIGINS`. |
 | SYS-11         | With `GULGRIR_DEBUG` true, each app restarts itself when its source files change, and, in the dev image, an edited screen of the new app changes in the open page without a reload; otherwise nothing watches its files. |
 
 ### Routing
@@ -110,7 +111,10 @@ carries Vite, as only the `qa` image does, the front door's process runs Vite's 
 inside itself and serves the screens from it instead of from `app/dist/web`: same paths,
 same port, with the hot-reload connection on that port too. Development therefore doesn't
 run the built screens; `make check` builds them and the smoke test serves them. Everything
-writes to the container log. Nothing restarts gunicorn if it dies: the front door keeps
+writes to the container log. By default Django logs to the console only when debug is on, and
+otherwise emails errors to administrators, which no install sets up; `LOGGING` in its settings
+sends Django's log to the console in both cases. It goes when Django does, so it needs no seam.
+Nothing restarts gunicorn if it dies: the front door keeps
 answering 502 and the health check turns unhealthy, so the failure stays visible.
 
 ### Compose files
@@ -178,3 +182,5 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | SYS-V17 | SYS-10, SYS-13 | demonstration | Once, on a dev stack started from the guide's old copy, with data in it and a root-owned `backups/`: follow the guide's switch steps; the old screens show the same data, and `docker compose run --rm backup backup` writes a dump. |
 | SYS-V18 | ACC-3          | test          | `app/test/new-app.test.ts`: "refuses an API request over 64 KB (SYS-V18)": one byte over answers 413 with the contract's body, with and without a declared length, on `/api/session` and on a path with no route; exactly 64 KB is not refused for its size. |
 | SYS-V19 | ACC-3          | inspection    | The reverse proxy instructions in [configuration](../operations/configuration.md#behind-a-reverse-proxy) say the three things the exposure contract names, and the paths they list are all the ones that sign a user in. |
+| SYS-V20 | SYS-4          | test          | smoke: "Django's refusals are in the container log (SYS-V20)": with debug off, a `POST /login/` without a CSRF token answers 403 and the container log gives the reason. The handler that carries it carries errors too. |
+| SYS-V21 | SYS-4          | demonstration | Once, in the dev app container, with Django's test client and the project's settings, first with `GULGRIR_DEBUG` false and then true: a view that raises, a host outside `GULGRIR_ALLOWED_HOSTS`, and a POST from an origin outside `GULGRIR_CSRF_TRUSTED_ORIGINS`. Each writes its traceback or reason to standard error once, the same in both runs. |

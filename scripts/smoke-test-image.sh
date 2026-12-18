@@ -95,6 +95,13 @@ sign_in_opens_django() {
     "http://127.0.0.1:$port/api/session" || return 1
   answers_200 -b "$dir/cookies" "http://127.0.0.1:$port/my/items/"
 }
+# Nothing else here posts to Django's /login/, so only this request can log that line.
+refusal_is_logged() {
+  local code
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -d username=smoke "http://127.0.0.1:$port/login/")
+  [ "$code" = 403 ] || { echo "POST /login/ answers $code, not 403" >&2; return 1; }
+  within 10 sh -c "docker logs $app 2>&1 | grep -qF 'Forbidden (CSRF cookie not set.): /login/'"
+}
 logs() { docker logs "$app" 2>&1; }
 health() { docker inspect -f '{{.State.Health.Status}}' "$app"; }
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$app")" = true ]; }
@@ -120,6 +127,7 @@ check "the sign-in screen is served (ACC-V4)" sign_in_screen
 check "signing in on the new app opens Django's pages (ACC-V4)" sign_in_opens_django
 check "the configuration report is in the container log (SYS-V6)" sh -c "docker logs $app 2>&1 | grep -q 'IN EFFECT'"
 check "gunicorn's output is in the container log (SYS-V6)" sh -c "docker logs $app 2>&1 | grep -q 'Listening at'"
+check "Django's refusals are in the container log (SYS-V20)" refusal_is_logged
 check "the image's health check reports healthy (SYS-V12)" within 30 is_health healthy
 
 kill_django || true

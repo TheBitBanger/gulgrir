@@ -1,5 +1,4 @@
 import json
-import sys
 from collections.abc import Callable
 from typing import Any, cast
 
@@ -83,21 +82,6 @@ def useritem_execute_action(request):
     """
     user = _get_authenticated_user(request)
 
-    print(
-        "ACTION DEBUG:",
-        "method=",
-        request.method,
-        "path=",
-        request.get_full_path(),
-        "GET=",
-        dict(request.GET),
-        "POST_keys=",
-        list(request.POST.keys()),
-        "POST_filter=",
-        request.POST.get("filter"),
-        file=sys.stderr,
-        flush=True,
-    )
     slug: str | None = request.POST.get("action_slug")
     if not slug:
         return HttpResponseBadRequest("Missing action slug")

@@ -7,4 +7,5 @@ formatting and imports; `pnpm -C app fix` applies Biome's fixes. Beyond what the
   user in the filter), so one account never reaches another's rows.
 - Wrap multi-step writes in `transaction.atomic()`, and catch `IntegrityError` where a
   unique constraint can race.
-- Logging is `print(..., file=sys.stderr, flush=True)`; there is no logging setup.
+- Logging is `print(..., file=sys.stderr, flush=True)`; the `LOGGING` setting is only for
+  Django's own log.

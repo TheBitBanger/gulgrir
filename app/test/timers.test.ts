@@ -17,16 +17,18 @@ interface TimersState {
   todaySeconds: number;
   running: (Item & { startedAt: string })[];
   items: (Item & { lastTrackedAt: string | null })[];
+  groups: { id: number | null; path: string[]; open: boolean }[];
 }
 
 interface User {
   id: number;
+  username: string;
   cookie: string;
 }
 
 const addSignedInUser = async (options?: Parameters<typeof addUser>[0]): Promise<User> => {
   const { id, username } = await addUser(options);
-  return { id, cookie: `sessionid=${await signIn(username)}` };
+  return { id, username, cookie: `sessionid=${await signIn(username)}` };
 };
 
 // With microseconds, as Django stores times.
@@ -68,6 +70,30 @@ const addCompletion = (item: number) =>
     happened_at: new Date(),
   });
 
+const addLayout = (user: User, name: string, order: number) =>
+  insert("tracker_timelayout", {
+    user_id: user.id,
+    name,
+    order,
+    description: "",
+    created_at: new Date(),
+  });
+
+// Without the column that keeps a group open, as an older release adds them.
+const addGroup = (layout: number, name: string, parent?: number) =>
+  insert("tracker_timebucket", {
+    layout_id: layout,
+    name,
+    parent_id: parent ?? null,
+    order: 0,
+  });
+
+const chooseLayout = (user: User, layout: number | null) =>
+  db.query("UPDATE tracker_profile SET time_default_layout_id = $2 WHERE user_id = $1", [
+    user.id,
+    layout,
+  ]);
+
 // The state, with its times in one notation so they can be compared.
 const readState = async (res: Response): Promise<TimersState> => {
   expect(res.status).toBe(200);
@@ -90,6 +116,9 @@ const post = (user: User, path: string, body: string, contentType = "application
 
 const press = (user: User, action: "start" | "stop", item: number) =>
   post(user, `/api/timers/${action}`, JSON.stringify({ item }));
+
+const pressGroup = (user: User, action: "open" | "close", group: number | null) =>
+  post(user, `/api/timers/${action}`, JSON.stringify({ group }));
 
 // Times are read as text because a Date would drop their microseconds.
 const runningRows = async (user: User): Promise<{ item: number; startedAt: string }[]> => {
@@ -300,6 +329,7 @@ describe("lists what can be started (TIM-V3)", () => {
         { id: neverA, title: "Never A", ...nothingToday, lastTrackedAt: null },
         { id: neverB, title: "Never B", ...nothingToday, lastTrackedAt: null },
       ],
+      groups: state.groups, // TIM-V9 checks them.
     });
     expect(Date.parse(state.now)).toBeGreaterThanOrEqual(before);
     expect(Date.parse(state.now)).toBeLessThanOrEqual(after);
@@ -307,21 +337,6 @@ describe("lists what can be started (TIM-V3)", () => {
 
   it("with groups from the default layout: the user's choice, or else their first", async () => {
     const ana = await addSignedInUser();
-    const addLayout = (name: string, order: number) =>
-      insert("tracker_timelayout", {
-        user_id: ana.id,
-        name,
-        order,
-        description: "",
-        created_at: new Date(),
-      });
-    const addGroup = (layout: number, name: string, parent?: number) =>
-      insert("tracker_timebucket", {
-        layout_id: layout,
-        name,
-        parent_id: parent ?? null,
-        order: 0,
-      });
     const assign = (layout: number, item: number, group?: number) =>
       insert("tracker_timebucketassignment", {
         layout_id: layout,
@@ -333,32 +348,27 @@ describe("lists what can be started (TIM-V3)", () => {
     const nested = await addItem(ana, "Nested", { runningSince: ago(HOUR) });
     const topLevel = await addItem(ana, "Top level");
     const unplaced = await addItem(ana, "Unplaced");
-    const chosen = await addLayout("A", 1);
-    const second = await addLayout("C", 0);
-    const first = await addLayout("B", 0); // Layouts go by order, then by name.
+    const chosen = await addLayout(ana, "A", 1);
+    const second = await addLayout(ana, "C", 0);
+    const first = await addLayout(ana, "B", 0); // Layouts go by order, then by name.
     const work = await addGroup(chosen, "Work");
     await assign(chosen, nested, await addGroup(chosen, "Reading", work));
     await assign(chosen, topLevel);
     await assign(second, nested, await addGroup(second, "Second"));
     await assign(first, nested, await addGroup(first, "First"));
-    const choose = (layout: number | null) =>
-      db.query("UPDATE tracker_profile SET time_default_layout_id = $2 WHERE user_id = $1", [
-        ana.id,
-        layout,
-      ]);
     const groups = async () => {
       const { running, items } = await getState(ana);
       return Object.fromEntries([...running, ...items].map(({ id, group }) => [id, group]));
     };
 
-    await choose(chosen);
+    await chooseLayout(ana, chosen);
     expect(await groups()).toEqual({
       [nested]: ["Work", "Reading"],
       [topLevel]: [],
       [unplaced]: [],
     });
 
-    await choose(null);
+    await chooseLayout(ana, null);
     expect(await groups()).toEqual({ [nested]: ["First"], [topLevel]: [], [unplaced]: [] });
   });
 
@@ -515,5 +525,115 @@ describe("a change that fails loses nothing (TIM-V7)", () => {
     expect(await runningRows(ana)).toEqual(timers);
     expect(await entryRows(ana)).toEqual([]);
     expect((await readState(await press(ana, "stop", running))).running).toEqual([]);
+  });
+});
+
+describe("a group stays as it was left (TIM-V9)", () => {
+  const openIn = (state: TimersState) =>
+    state.groups.filter(({ open }) => open).map(({ id }) => id);
+
+  it("lists the default layout's groups, all closed at first", async () => {
+    const ana = await addSignedInUser();
+    expect((await getState(ana)).groups).toEqual([]);
+    const other = await addLayout(ana, "Other", 0);
+    const chosen = await addLayout(ana, "Chosen", 1);
+    await chooseLayout(ana, chosen);
+    await addGroup(other, "Elsewhere");
+    const work = await addGroup(chosen, "Work");
+    const code = await addGroup(chosen, "Code", work);
+    const app = await addGroup(chosen, "App", code);
+
+    const { groups } = await getState(ana);
+
+    expect(groups.at(-1)).toEqual({ id: null, path: [], open: false });
+    expect(groups.slice(0, -1).sort((a, b) => a.path.length - b.path.length)).toEqual([
+      { id: work, path: ["Work"], open: false },
+      { id: code, path: ["Work", "Code"], open: false },
+      { id: app, path: ["Work", "Code", "App"], open: false },
+    ]);
+  });
+
+  it("in every session, however often it is pressed", async () => {
+    const laptop = await addSignedInUser();
+    const phone = { ...laptop, cookie: `sessionid=${await signIn(laptop.username)}` };
+    const layout = await addLayout(laptop, "Layout", 0);
+    const nested = await addGroup(layout, "Reading", await addGroup(layout, "Work"));
+    const pressed = async (...press: Parameters<typeof pressGroup>) =>
+      openIn(await readState(await pressGroup(...press)));
+
+    expect(await pressed(laptop, "open", nested)).toEqual([nested]);
+    expect(await pressed(laptop, "open", nested)).toEqual([nested]);
+    expect(await pressed(laptop, "open", null)).toEqual([nested, null]);
+    expect(await pressed(laptop, "open", null)).toEqual([nested, null]);
+    expect(openIn(await getState(phone))).toEqual([nested, null]);
+
+    expect(await pressed(phone, "close", nested)).toEqual([null]);
+    expect(await pressed(phone, "close", nested)).toEqual([null]);
+    expect(await pressed(phone, "close", null)).toEqual([]);
+    expect(await pressed(phone, "close", null)).toEqual([]);
+    expect(openIn(await getState(laptop))).toEqual([]);
+  });
+
+  it.each([
+    ["open", "close"],
+    ["close", "open"],
+  ] as const)(
+    "404 to %s a group that isn't in the user's default layout",
+    async (action, before) => {
+      const [ana, bob] = [await addSignedInUser(), await addSignedInUser()];
+      const bobs = await addGroup(await addLayout(bob, "Bob's", 0), "Bob's");
+      const other = await addLayout(ana, "Other", 1);
+      const elsewhere = await addGroup(other, "Elsewhere");
+      const chosen = await addLayout(ana, "Chosen", 0);
+      await addGroup(chosen, "Work");
+      const groups = async () => {
+        const inDefault = (await getState(ana)).groups;
+        await chooseLayout(ana, other);
+        const inOther = (await getState(ana)).groups;
+        await chooseLayout(ana, chosen);
+        return [inDefault, inOther, (await getState(bob)).groups];
+      };
+      // So that a press that got through would show.
+      await readState(await pressGroup(bob, before, bobs));
+      await chooseLayout(ana, other);
+      await readState(await pressGroup(ana, before, elsewhere));
+      await chooseLayout(ana, chosen);
+      const left = await groups();
+
+      for (const group of [bobs, elsewhere, 2_000_000_000]) {
+        const res = await pressGroup(ana, action, group);
+
+        expect({ status: res.status, body: await res.text() }).toEqual({
+          status: 404,
+          body: `{"error":"That group doesn't exist."}`,
+        });
+      }
+      expect(await groups()).toEqual(left);
+    },
+  );
+
+  it.each([
+    [415, "text/plain", (id: number) => JSON.stringify({ group: id })],
+    [415, "application/x-www-form-urlencoded", (id: number) => `group=${id}`],
+    [400, "application/json", (id: number) => `group=${id}`],
+    [400, "application/json", () => "{}"], // Not the same as a null group.
+    [400, "application/json", (id: number) => JSON.stringify({ group: String(id) })],
+    [400, "application/json", () => '{"group":0}'],
+    [400, "application/json", () => '{"group":1.5}'],
+    [400, "application/json", () => '{"group":9007199254740993}'],
+  ])("%i for %s, body %#", async (status, contentType, body) => {
+    const ana = await addSignedInUser();
+    const layout = await addLayout(ana, "Layout", 0);
+    const opened = await addGroup(layout, "Opened");
+    const closed = await addGroup(layout, "Closed");
+
+    const open = await post(ana, "/api/timers/open", body(closed), contentType);
+    expect(open.status).toBe(status);
+    expect(openIn(await getState(ana))).toEqual([]);
+
+    await readState(await pressGroup(ana, "open", opened));
+    const close = await post(ana, "/api/timers/close", body(opened), contentType);
+    expect(close.status).toBe(status);
+    expect(openIn(await getState(ana))).toEqual([opened]);
   });
 });

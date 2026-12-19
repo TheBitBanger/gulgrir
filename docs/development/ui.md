@@ -39,12 +39,16 @@ and different from the others. Use the theme's names, never a color directly.
 
 | Style | For |
 | ----- | --- |
-| `foreground`, semibold | What a thing is called, such as an item's title |
+| `foreground`, semibold | What a thing is called, such as an item's title or an outermost group |
+| `foreground` | A group inside another |
 | `foreground`, small | The detail that matters now, such as today's time |
+| `muted-foreground` | A single item among the groups of today's time |
 | `muted-foreground`, small | Every other detail, such as when an item was last tracked |
 | `group` | The group an item belongs to |
+| `group` in five shades, strongest first | The parts of today's time: each row's square, and its segment in the bar above |
 | `primary` | What can be pressed, and the page you are on |
 | `running` | The clock of what is being timed, the strongest thing on the screen; nothing else |
+| `foreground`, a small dot | The mark of what is being timed, wherever it isn't the clock |
 | `destructive` | Errors, and actions that delete |
 | `card` | A panel set apart from the page's main content |
 

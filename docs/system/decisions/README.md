@@ -17,3 +17,5 @@ Numbered records of significant choices. Numbers are unique across the repositor
 | [0011](0011-the-new-app-signs-in-with-django-sessions.md) | The new app signs in with Django's sessions | accepted |
 | [0012](0012-the-app-limits-sizes-and-a-proxy-limits-rates.md) | The app limits request sizes; rate limits are left to a proxy | accepted |
 | [0013](0013-the-new-app-runs-timers-in-djangos-tables.md) | The new app runs timers in Django's tables | accepted |
+| [0014](0014-today-is-rows-of-names-and-times.md) | Today is rows of names and times, with a bar only for what is open | accepted |
+| [0015](0015-an-open-group-is-remembered-on-the-group.md) | An open group is remembered on the group, in Django's tables | accepted |

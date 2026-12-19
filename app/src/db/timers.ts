@@ -1,7 +1,7 @@
 // Timers in Django's tables; what may be written is in docs/system/design.md, Data ownership.
 import { and, asc, desc, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { TimerAction, TimersState } from "../timers-state.ts";
+import type { Group, TimerAction, TimersState } from "../timers-state.ts";
 import {
   authUser,
   trackerItem,
@@ -25,27 +25,43 @@ function dayOf(now: Date, timeZone: string, cutoff: string): { start: string; en
   return { start: startOf(day), end: startOf(day.add({ days: 1 })) };
 }
 
-// Each group's names, outermost first. Nothing in the database keeps a group out of itself.
-async function readGroups(db: Reader, userId: number): Promise<(id: number | null) => string[]> {
+async function readDefaultLayout(db: Reader, userId: number) {
+  const [layout] = await db
+    .select({ id: trackerTimelayout.id, open: trackerTimelayout.openInToday })
+    .from(trackerTimelayout)
+    .innerJoin(trackerProfile, eq(trackerProfile.userId, trackerTimelayout.userId))
+    .where(eq(trackerTimelayout.userId, userId))
+    .orderBy(
+      desc(sql`${trackerTimelayout.id} IS NOT DISTINCT FROM ${trackerProfile.timeDefaultLayoutId}`),
+      asc(trackerTimelayout.order),
+      asc(trackerTimelayout.name),
+    )
+    .limit(1);
+  return layout;
+}
+
+// With each path outermost first. Nothing in the database keeps a group out of itself.
+async function readGroups(db: Reader, layoutId: number): Promise<Group[]> {
   const rows = await db
     .select({
       id: trackerTimebucket.id,
       name: trackerTimebucket.name,
       parentId: trackerTimebucket.parentId,
+      open: trackerTimebucket.openInToday,
     })
     .from(trackerTimebucket)
-    .innerJoin(trackerTimelayout, eq(trackerTimelayout.id, trackerTimebucket.layoutId))
-    .where(eq(trackerTimelayout.userId, userId));
+    .where(eq(trackerTimebucket.layoutId, layoutId))
+    .orderBy(trackerTimebucket.id);
   const groups = new Map(rows.map((row) => [row.id, row]));
-  return (id) => {
-    const path = new Set<(typeof rows)[number]>();
-    let group = groups.get(id ?? 0);
+  return rows.map((row) => {
+    const path = new Set<typeof row>();
+    let group: typeof row | undefined = row;
     while (group && !path.has(group)) {
       path.add(group);
       group = groups.get(group.parentId ?? 0);
     }
-    return [...path].map(({ name }) => name).reverse();
-  };
+    return { id: row.id, path: [...path].map(({ name }) => name).reverse(), open: row.open };
+  });
 }
 
 export async function readTimers(db: Reader, userId: number): Promise<TimersState> {
@@ -54,24 +70,16 @@ export async function readTimers(db: Reader, userId: number): Promise<TimersStat
     .select({
       timeZone: trackerProfile.timezone,
       cutoff: trackerProfile.timeDashboardDayCutoff,
-      layoutId: trackerProfile.timeDefaultLayoutId,
     })
     .from(trackerProfile)
     .where(eq(trackerProfile.userId, userId));
   if (!profile) throw new Error(`user ${userId} has no profile`);
   const today = dayOf(now, profile.timeZone, profile.cutoff);
-  const groupOf = await readGroups(db, userId);
+  const layout = await readDefaultLayout(db, userId);
+  const groups = layout ? await readGroups(db, layout.id) : [];
+  const paths = new Map(groups.map(({ id, path }) => [id, path]));
+  if (layout) groups.push({ id: null, path: [], open: layout.open });
 
-  const defaultLayout = db
-    .select({ id: trackerTimelayout.id })
-    .from(trackerTimelayout)
-    .where(eq(trackerTimelayout.userId, userId))
-    .orderBy(
-      desc(sql`${trackerTimelayout.id} IS NOT DISTINCT FROM ${profile.layoutId}::bigint`),
-      asc(trackerTimelayout.order),
-      asc(trackerTimelayout.name),
-    )
-    .limit(1);
   const title = sql<string>`CASE WHEN ${trackerUseritem.isProject}
     THEN coalesce(nullif(${trackerUseritem.titleOverride}, ''), '(untitled project)')
     ELSE coalesce(${trackerItem.title}, '(untitled)') END`;
@@ -95,7 +103,7 @@ export async function readTimers(db: Reader, userId: number): Promise<TimersStat
       trackerTimebucketassignment,
       and(
         eq(trackerTimebucketassignment.userItemId, trackerUseritem.id),
-        eq(trackerTimebucketassignment.layoutId, defaultLayout),
+        eq(trackerTimebucketassignment.layoutId, layout?.id ?? 0),
         eq(trackerTimebucketassignment.assignmentMode, "bucket"),
       ),
     )
@@ -115,9 +123,15 @@ export async function readTimers(db: Reader, userId: number): Promise<TimersStat
       trackerUseritem.id,
     );
 
-  const state: TimersState = { now: now.toISOString(), todaySeconds: 0, running: [], items: [] };
+  const state: TimersState = {
+    now: now.toISOString(),
+    todaySeconds: 0,
+    running: [],
+    items: [],
+    groups,
+  };
   for (const { groupId, startedAt, lastTrackedAt, ...item } of rows) {
-    const tracked = { ...item, group: groupOf(groupId) };
+    const tracked = { ...item, group: paths.get(groupId) ?? [] };
     state.todaySeconds += item.todaySeconds;
     if (startedAt) {
       state.running.push({ ...tracked, startedAt: new Date(startedAt).toISOString() });
@@ -131,6 +145,10 @@ export async function readTimers(db: Reader, userId: number): Promise<TimersStat
   return state;
 }
 
+// One person's presses, whatever the device, wait for each other here.
+const lockUser = (tx: Reader, userId: number) =>
+  tx.select({ id: authUser.id }).from(authUser).where(eq(authUser.id, userId)).for("no key update");
+
 /** The state after the change, or undefined when the user has no such item. */
 export async function changeTimers(
   db: NodePgDatabase,
@@ -139,12 +157,7 @@ export async function changeTimers(
   itemId: number,
 ): Promise<TimersState | undefined> {
   return db.transaction(async (tx) => {
-    // One person's presses, whatever the device, wait for each other here.
-    await tx
-      .select({ id: authUser.id })
-      .from(authUser)
-      .where(eq(authUser.id, userId))
-      .for("no key update");
+    await lockUser(tx, userId);
     const items = await tx
       .select({ id: trackerUseritem.id, startedAt: trackerUseritem.timerStartedAt })
       .from(trackerUseritem)
@@ -185,5 +198,32 @@ export async function changeTimers(
         .where(eq(trackerUseritem.id, itemId));
     }
     return readTimers(tx, userId);
+  });
+}
+
+/** The state after the change, or undefined when the user's default layout has no such group. */
+export async function keepGroup(
+  db: NodePgDatabase,
+  userId: number,
+  groupId: number | null,
+  open: boolean,
+): Promise<TimersState | undefined> {
+  return db.transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const layout = await readDefaultLayout(tx, userId);
+    if (!layout) return undefined;
+    const { rowCount } =
+      groupId === null
+        ? await tx
+            .update(trackerTimelayout)
+            .set({ openInToday: open })
+            .where(eq(trackerTimelayout.id, layout.id))
+        : await tx
+            .update(trackerTimebucket)
+            .set({ openInToday: open })
+            .where(
+              and(eq(trackerTimebucket.id, groupId), eq(trackerTimebucket.layoutId, layout.id)),
+            );
+    return rowCount ? readTimers(tx, userId) : undefined;
   });
 }

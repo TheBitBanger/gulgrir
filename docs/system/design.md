@@ -53,7 +53,7 @@ Contracts and Verification bind; Structure describes the system as built.
 | ------- | -------- |
 | SYS-10  | The new app never creates, alters or drops a table Django's migrations own. Its own migrations touch only its own tables. |
 | SYS-10, ACC-5 | Of Django's tables, the new app reads `auth_user`, updates its `last_login`, inserts into `django_session`, moves the expiry of its rows and deletes the expired ones ([accounts](accounts/design.md#sessions-shared-with-django)). |
-| SYS-10, TIM-1 | It reads the items, their history, the time layouts and the profile in the `tracker_` tables. It sets and clears `timer_started_at` on `tracker_useritem` and inserts into `tracker_useritemhistory` ([time tracking](time-tracking/design.md#timers)). It writes no other Django table. |
+| SYS-10, TIM-1 | It reads the items, their history, the time layouts and the profile in the `tracker_` tables. It sets and clears `timer_started_at` on `tracker_useritem`, inserts into `tracker_useritemhistory`, and sets `open_in_today` on `tracker_timebucket` and `tracker_timelayout` ([time tracking](time-tracking/design.md#timers)). It writes no other Django table. |
 
 ## Structure
 

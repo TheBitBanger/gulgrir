@@ -1,4 +1,4 @@
-import { pgTable, index, foreignKey, unique, check, bigint, varchar, smallint, text, timestamp, integer, date, time, uniqueIndex, boolean, interval, pgSequence } from "drizzle-orm/pg-core"
+import { pgTable, index, varchar, text, timestamp, foreignKey, unique, check, bigint, integer, date, smallint, time, uniqueIndex, boolean, interval, pgSequence } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
@@ -14,32 +14,6 @@ export const trackerFocussprintIdSeq = pgSequence("tracker_focussprint_id_seq", 
 export const trackerSavedfilterIdSeq = pgSequence("tracker_savedfilter_id_seq", {  startWith: "1", increment: "1", minValue: "1", maxValue: "9223372036854775807", cache: "1", cycle: false })
 export const trackerTagIdSeq = pgSequence("tracker_tag_id_seq", {  startWith: "1", increment: "1", minValue: "1", maxValue: "9223372036854775807", cache: "1", cycle: false })
 export const trackerUseritemTagsIdSeq = pgSequence("tracker_useritem_tags_id_seq", {  startWith: "1", increment: "1", minValue: "1", maxValue: "9223372036854775807", cache: "1", cycle: false })
-
-export const trackerTimebucket = pgTable("tracker_timebucket", {
-	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({ name: "tracker_timebucket_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
-	name: varchar({ length: 64 }).notNull(),
-	order: smallint().notNull(),
-	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	parentId: bigint("parent_id", { mode: "number" }),
-	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	layoutId: bigint("layout_id", { mode: "number" }).notNull(),
-}, (table) => [
-	index("tracker_timebucket_layout_id_abe5a044").using("btree", table.layoutId.asc().nullsLast().op("int8_ops")),
-	index("tracker_timebucket_parent_id_9b3e3c44").using("btree", table.parentId.asc().nullsLast().op("int8_ops")),
-	foreignKey({
-			columns: [table.layoutId],
-			foreignColumns: [trackerTimelayout.id],
-			name: "tracker_timebucket_layout_id_abe5a044_fk_tracker_timelayout_id"
-		}),
-	foreignKey({
-			columns: [table.parentId],
-			foreignColumns: [table.id],
-			name: "tracker_timebucket_parent_id_9b3e3c44_fk_tracker_timebucket_id"
-		}),
-	unique("tracker_timebucket_layout_id_parent_id_name_4490fe22_uniq").on(table.name, table.parentId, table.layoutId),
-	check("tracker_timebucket_order_check", sql`"order" >= 0`),
-]);
 
 export const djangoSession = pgTable("django_session", {
 	sessionKey: varchar("session_key", { length: 40 }).primaryKey().notNull(),
@@ -114,6 +88,33 @@ export const authUser = pgTable("auth_user", {
 	unique("auth_user_username_key").on(table.username),
 ]);
 
+export const trackerTimebucket = pgTable("tracker_timebucket", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({ name: "tracker_timebucket_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	name: varchar({ length: 64 }).notNull(),
+	order: smallint().notNull(),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	parentId: bigint("parent_id", { mode: "number" }),
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	layoutId: bigint("layout_id", { mode: "number" }).notNull(),
+	openInToday: boolean("open_in_today").default(false).notNull(),
+}, (table) => [
+	index("tracker_timebucket_layout_id_abe5a044").using("btree", table.layoutId.asc().nullsLast().op("int8_ops")),
+	index("tracker_timebucket_parent_id_9b3e3c44").using("btree", table.parentId.asc().nullsLast().op("int8_ops")),
+	foreignKey({
+			columns: [table.layoutId],
+			foreignColumns: [trackerTimelayout.id],
+			name: "tracker_timebucket_layout_id_abe5a044_fk_tracker_timelayout_id"
+		}),
+	foreignKey({
+			columns: [table.parentId],
+			foreignColumns: [table.id],
+			name: "tracker_timebucket_parent_id_9b3e3c44_fk_tracker_timebucket_id"
+		}),
+	unique("tracker_timebucket_layout_id_parent_id_name_4490fe22_uniq").on(table.name, table.parentId, table.layoutId),
+	check("tracker_timebucket_order_check", sql`"order" >= 0`),
+]);
+
 export const trackerTimebucketassignment = pgTable("tracker_timebucketassignment", {
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 	id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({ name: "tracker_timebucketassignment_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
@@ -147,25 +148,6 @@ export const trackerTimebucketassignment = pgTable("tracker_timebucketassignment
 	unique("tracker_timebucketassign_layout_id_user_item_id_cbb16663_uniq").on(table.userItemId, table.layoutId),
 ]);
 
-export const trackerTimelayout = pgTable("tracker_timelayout", {
-	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
-	id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({ name: "tracker_timelayout_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
-	name: varchar({ length: 64 }).notNull(),
-	description: text().notNull(),
-	order: smallint().notNull(),
-	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).notNull(),
-	userId: integer("user_id").notNull(),
-}, (table) => [
-	index("tracker_timelayout_user_id_3cb714bd").using("btree", table.userId.asc().nullsLast().op("int4_ops")),
-	foreignKey({
-			columns: [table.userId],
-			foreignColumns: [authUser.id],
-			name: "tracker_timelayout_user_id_3cb714bd_fk_auth_user_id"
-		}),
-	unique("tracker_timelayout_user_id_name_7e9f9338_uniq").on(table.name, table.userId),
-	check("tracker_timelayout_order_check", sql`"order" >= 0`),
-]);
-
 export const trackerUseritemhistory = pgTable("tracker_useritemhistory", {
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
 	id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({ name: "tracker_useritemhistory_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
@@ -183,6 +165,26 @@ export const trackerUseritemhistory = pgTable("tracker_useritemhistory", {
 			foreignColumns: [trackerUseritem.id],
 			name: "tracker_useritemhist_user_item_id_d13ed489_fk_tracker_u"
 		}),
+]);
+
+export const trackerTimelayout = pgTable("tracker_timelayout", {
+	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
+	id: bigint({ mode: "number" }).primaryKey().generatedByDefaultAsIdentity({ name: "tracker_timelayout_id_seq", startWith: 1, increment: 1, minValue: 1, maxValue: 9223372036854775807, cache: 1 }),
+	name: varchar({ length: 64 }).notNull(),
+	description: text().notNull(),
+	order: smallint().notNull(),
+	createdAt: timestamp("created_at", { withTimezone: true, mode: 'string' }).notNull(),
+	userId: integer("user_id").notNull(),
+	openInToday: boolean("open_in_today").default(false).notNull(),
+}, (table) => [
+	index("tracker_timelayout_user_id_3cb714bd").using("btree", table.userId.asc().nullsLast().op("int4_ops")),
+	foreignKey({
+			columns: [table.userId],
+			foreignColumns: [authUser.id],
+			name: "tracker_timelayout_user_id_3cb714bd_fk_auth_user_id"
+		}),
+	unique("tracker_timelayout_user_id_name_7e9f9338_uniq").on(table.name, table.userId),
+	check("tracker_timelayout_order_check", sql`"order" >= 0`),
 ]);
 
 export const trackerUseritem = pgTable("tracker_useritem", {

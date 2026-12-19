@@ -393,6 +393,7 @@ class TimeLayout(models.Model):
     description = models.TextField(blank=True)
     order = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
+    open_in_today = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         ordering = ("order", "name")
@@ -421,6 +422,7 @@ class TimeBucket(models.Model):
         related_name="children",
     )
     order = models.PositiveSmallIntegerField(default=0)
+    open_in_today = models.BooleanField(default=False, db_default=False)
 
     class Meta:
         ordering = ("order", "name")

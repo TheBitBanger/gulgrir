@@ -2,28 +2,43 @@
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Hono } from "hono";
 import { z } from "zod";
-import { changeTimers, readTimers } from "./db/timers.ts";
+import { changeTimers, keepGroup, readTimers } from "./db/timers.ts";
 import { isJson, type SignedIn } from "./sign-in.ts";
-import type { TimerAction } from "./timers-state.ts";
+import type { TimersState } from "./timers-state.ts";
 
-const ACTIONS: TimerAction[] = ["start", "stop"];
-
-const Press = z.object({ item: z.int().positive() });
+const Id = z.int().positive();
+const ItemPress = z.object({ item: Id });
+const GroupPress = z.object({ group: Id.nullable() });
 
 export function timersRoutes(db: NodePgDatabase): Hono<SignedIn> {
   const app = new Hono<SignedIn>();
 
   app.get("/api/timers", async (c) => c.json(await readTimers(db, c.get("userId"))));
 
-  for (const action of ACTIONS) {
+  const onPress = <Body>(
+    action: string,
+    target: "item" | "group",
+    Body: z.ZodType<Body>,
+    change: (userId: number, body: Body) => Promise<TimersState | undefined>,
+  ) =>
     app.post(`/api/timers/${action}`, async (c) => {
-      if (!isJson(c)) return c.json({ error: "Send the item as application/json." }, 415);
-      const body = Press.safeParse(await c.req.json().catch(() => undefined));
-      if (!body.success) return c.json({ error: "Send an item, as its whole number." }, 400);
+      if (!isJson(c)) return c.json({ error: `Send the ${target} as application/json.` }, 415);
+      const body = Body.safeParse(await c.req.json().catch(() => undefined));
+      if (!body.success) return c.json({ error: `Send the ${target} as its whole number.` }, 400);
 
-      const state = await changeTimers(db, c.get("userId"), action, body.data.item);
-      return state ? c.json(state) : c.json({ error: "That item doesn't exist." }, 404);
+      const state = await change(c.get("userId"), body.data);
+      return state ? c.json(state) : c.json({ error: `That ${target} doesn't exist.` }, 404);
     });
+
+  for (const action of ["start", "stop"] as const) {
+    onPress(action, "item", ItemPress, (userId, { item }) =>
+      changeTimers(db, userId, action, item),
+    );
+  }
+  for (const action of ["open", "close"] as const) {
+    onPress(action, "group", GroupPress, (userId, { group }) =>
+      keepGroup(db, userId, group, action === "open"),
+    );
   }
 
   return app;

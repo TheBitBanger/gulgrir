@@ -13,6 +13,7 @@ Contracts and Verification bind; Structure describes the system as built.
 | SYS-13, SYS-14  | Everything an install chooses lives outside `compose.yml`. A default install sets only the required secrets in `.env`; every other setting, including `GULGRIR_VERSION` to pin a release and `GULGRIR_PORT`, has a default and is set there only to change it. Anything a setting cannot express, such as the optional backup service, goes in the administrator's own `compose.override.yml`, which Compose loads on its own. The guide never asks them to edit `compose.yml`; [backups](../operations/backups.md) gives the backup service as an override. |
 | SYS-10, SYS-13  | `compose.yml` keeps the project name `gulgrir` and the database volume `pgdata`, so an install that switches to it from the guide's old copy keeps its database. |
 | SYS-13          | An install that copied its compose file from the guide switches once, following [install](../operations/install.md): it moves its own changes, and the backup service if it runs one, into `compose.override.yml`, downloads `compose.yml`, gives `backups/` to `BACKUP_UID` if root owns it (the old copy ran the backup service as root; the override runs it as that user), and recreates the stack. |
+| SYS-4           | A published image's labels say what Gulgrir is, where its repository is, as an `https://` address that opens in a browser, and which release and commit it was built from. Someone who has only the image can so find the documentation that matches it: the release is also the repository's tag. |
 
 ### Upgrading
 
@@ -156,6 +157,10 @@ screens' libraries are bundled. The `qa` image installs every dependency, so it 
 them live. The server's `.ts` files run directly with Node's type stripping, with no build
 step. Django's static files are collected at build time and served by WhiteNoise.
 
+The Dockerfile sets the labels that are the same in every build, the description and the
+repository, so a local build shows them too. The publish workflow sets the two that change
+with each release, the version and the commit.
+
 ## Not yet designed
 
 | Requirement | Signal that brings it back |
@@ -193,3 +198,4 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | SYS-V20 | SYS-4          | test          | smoke: "Django's refusals are in the container log (SYS-V20)": with debug off, a `POST /login/` without a CSRF token answers 403 and the container log gives the reason. The handler that carries it carries errors too. |
 | SYS-V21 | SYS-4          | demonstration | Once, in the dev app container, with Django's test client and the project's settings, first with `GULGRIR_DEBUG` false and then true: a view that raises, a host outside `GULGRIR_ALLOWED_HOSTS`, and a POST from an origin outside `GULGRIR_CSRF_TRUSTED_ORIGINS`. Each writes its traceback or reason to standard error once, the same in both runs. |
 | SYS-V22 | SYS-4, SYS-11  | demonstration | Once, on the release image with debug off and `GULGRIR_ALLOWED_HOSTS=a.example`: after two health checks the container is healthy and its log has no "Invalid HTTP_HOST header". `GET /login/` with `Host: a.example` answers 200; with `Host: b.example` it answers 400 and the log gives the reason. |
+| SYS-V23 | SYS-4          | demonstration | Once: build the `runtime` image and read its labels with `docker image inspect`. The description says what Gulgrir is, and the source is an `https://` address that answers 200 and is the repository. The publish workflow sets only the version and the revision, so a release keeps the other two. |

@@ -1,6 +1,7 @@
 FROM python:3.12-slim AS base
 
-LABEL org.opencontainers.image.description="Docs: use the GitHub branch switcher to select your tag for the matching README."
+LABEL org.opencontainers.image.description="Keeps every backlog in one place and helps you rotate through them. Self-hosted."
+LABEL org.opencontainers.image.source=https://github.com/TheBitBanger/gulgrir
 # The publish workflow overrides this with the release number.
 LABEL org.opencontainers.image.version=local
 

@@ -69,7 +69,6 @@ jobs:
           tags: ${{ env.IMAGE }}:${{ steps.resolve.outputs.tag }}
           labels: |
             org.opencontainers.image.version=${{ steps.resolve.outputs.tag }}
-            org.opencontainers.image.source=${{ github.repositoryUrl }}
             org.opencontainers.image.revision=${{ steps.resolve.outputs.revision }}
 
       - name: Smoke test that image

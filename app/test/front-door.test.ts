@@ -203,10 +203,10 @@ describe("Django not answering (SYS-V10)", () => {
 });
 
 describe("GET /healthz (SYS-V11)", () => {
-  it("is answered by the new app with 200 while Django answers", async () => {
-    // Django answers every path, /healthz included, with 418; a 200 can only come from the new app.
+  it("is answered by the new app with 200 while Django's sign-in page answers 200", async () => {
+    // Django answers every other path, /healthz included, with 418.
     const django = await fakeDjango((res) => {
-      res.writeHead(418);
+      res.writeHead(res.req.url === "/login/" ? 200 : 418);
       res.end();
     });
     const port = await frontDoor(django.origin);
@@ -217,9 +217,9 @@ describe("GET /healthz (SYS-V11)", () => {
     expect(django.seen.map((s) => s.url)).not.toContain("/healthz");
   });
 
-  it("answers 503 naming Django when Django answers 5xx", async () => {
+  it.each([400, 500])("answers 503 naming Django when Django answers %i", async (status) => {
     const django = await fakeDjango((res) => {
-      res.writeHead(500);
+      res.writeHead(status);
       res.end();
     });
     const port = await frontDoor(django.origin);

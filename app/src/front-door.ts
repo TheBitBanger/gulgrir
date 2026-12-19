@@ -13,9 +13,9 @@ export function createFrontDoor(djangoOrigin: string, newApp?: RequestListener):
     if (req.method === "GET" && req.url === "/healthz") {
       const probe = request({ hostname, port, path: "/login/" }, (answer) => {
         answer.resume();
-        const status = answer.statusCode ?? 500;
-        res.writeHead(status < 500 ? 200 : 503, { "content-type": "text/plain" });
-        res.end(status < 500 ? "ok\n" : `django answered ${status}\n`);
+        const up = answer.statusCode === 200;
+        res.writeHead(up ? 200 : 503, { "content-type": "text/plain" });
+        res.end(up ? "ok\n" : `django answered ${answer.statusCode}\n`);
       });
       probe.on("error", (error) => {
         res.writeHead(503, { "content-type": "text/plain" });

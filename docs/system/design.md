@@ -33,10 +33,11 @@ Contracts and Verification bind; Structure describes the system as built.
 | ------- | -------- |
 | SYS-11  | A request for a path the new app does not serve reaches Django with its method, path, query, headers and body, and the client gets Django's response unchanged: status, headers (every `Set-Cookie` included), redirects not followed, and body. |
 | SYS-11  | Django sees the client's original `Host`, and the `X-Forwarded-Proto` the front door received, or `http` when there was none. Allowed hosts, CSRF checks and the secure-proxy setting behave as without the front door. |
+| SYS-4   | Django accepts the host `127.0.0.1` whatever `GULGRIR_ALLOWED_HOSTS` lists, because the health check asks for it by that name. Every other host the setting leaves out is still refused. |
 | SYS-11  | If Django refuses the connection, the client gets a 502 at once. |
 | SYS-11, ACC-4 | The new app serves `GET /sign-in`, `GET /timers`, `GET /assets/*` and every path under `/api/`; every other path reaches Django as above. |
 | ACC-3   | A request under `/api/` with a body over 64 KB (65,536 bytes) answers 413 with `{ "error": "The request is larger than the server accepts." }`, whatever its path and whether or not it declares its length. The app never holds more than the limit in memory, and no route sees the request. A body of exactly 64 KB is accepted. A body on a GET or HEAD request is ignored, whatever its size ([0012](decisions/0012-the-app-limits-sizes-and-a-proxy-limits-rates.md)). |
-| SYS-4   | `GET /healthz` is answered by the new app: 200 when Django answers with a status below 500; 503 when Django refuses the connection or answers 5xx, with a body naming the app that is down. The image's health check calls it, so `docker ps` shows the container as unhealthy; the image never restarts or stops itself because of it. |
+| SYS-4   | `GET /healthz` is answered by the new app: 200 when Django's sign-in page, `/login/`, answers 200; 503 when it answers anything else or Django refuses the connection, with a body naming Django and the status or the error. On a working install the check adds no error or warning to the log. The image's health check calls it, so `docker ps` shows the container as unhealthy; the image never restarts or stops itself because of it. |
 | SYS-11  | A path moves to the new app only when its screen covers everything the Django screen did. A release with no moved paths is valid. |
 
 ### Exposure
@@ -76,6 +77,12 @@ request through to gunicorn, which serves Django on `127.0.0.1:8000` inside the 
 module streaming raw headers and bodies both ways, so nothing is merged, decompressed or
 followed. It answers `/healthz` itself by requesting Django's `/login/`, and the image's
 `HEALTHCHECK` calls it.
+
+That request reaches gunicorn directly, so its host is `127.0.0.1`, which an install's
+allowed hosts normally leave out. Django's settings therefore always add it. Sending one of
+the install's own hosts instead would make the front door interpret Django's patterns, such
+as `*` and `.example.com`. Accepting `127.0.0.1` gives an attacker nothing: it names no site
+they could control. The exception goes when Django does, so it needs no seam.
 
 The paths the new app serves go to a Hono app instead, through `@hono/node-server`'s
 request listener: the built screens and their assets from `app/dist/web`, and the API
@@ -165,7 +172,7 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | ID      | Serves         | Method        | Check |
 | ------- | -------------- | ------------- | ----- |
 | SYS-V1  | SYS-4, SYS-11  | test          | smoke: "the new app answers /healthz on the mapped port (SYS-V1)" — the image runs with no entrypoint or command given |
-| SYS-V2  | SYS-4, SYS-11  | test          | smoke: "Django answers through the front door (SYS-V2)" |
+| SYS-V2  | SYS-4, SYS-11  | test          | smoke: "Django answers through the front door (SYS-V2)". The smoke test's `.env` sets `GULGRIR_ALLOWED_HOSTS` to a host it never uses, so this and SYS-V12 pass only while Django accepts `127.0.0.1`. |
 | SYS-V3  | SYS-4, SYS-11  | demonstration | Once: start the image with the old compose file's `entrypoint` and `command`; the app answers on 8765 and the log names both lines as deprecated. |
 | SYS-V4  | SYS-10         | demonstration | Rehearsal: restore a copy of the production backup into dev, start the release on it, and compare row counts of every table and the old screens with the previous release. |
 | SYS-V5  | SYS-10         | inspection    | The entrypoint runs `migrate` in the foreground under `set -e` before starting either server. |
@@ -174,7 +181,7 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | SYS-V8  | SYS-11         | test          | "a path the new app does not serve reaches Django (SYS-V8)" |
 | SYS-V9  | SYS-11         | test          | "Django sees the request as the client sent it (SYS-V9)" |
 | SYS-V10 | SYS-11         | test          | "Django not answering (SYS-V10)" |
-| SYS-V11 | SYS-4          | test          | "GET /healthz (SYS-V11)" |
+| SYS-V11 | SYS-4          | test          | "GET /healthz (SYS-V11)": 200 when `/login/` answers 200, without passing `/healthz` to Django; 503 naming Django when it answers 400, when it answers 500, and when it is down. |
 | SYS-V12 | SYS-4          | test          | smoke: "the image's health check reports healthy (SYS-V12)", "with Django dead the health check reports unhealthy (SYS-V12)" and "with Django dead the container keeps running (SYS-V12)" |
 | SYS-V13 | SYS-11         | inspection    | Every path the new app serves has a screen covering everything its Django screen did. |
 | SYS-V14 | SYS-10         | inspection    | The new app ships no migrations, its schema file is the unedited output of `drizzle-kit pull`, and its queries write only what the data-ownership contract names. Once it gets a table, this becomes a test. |
@@ -185,3 +192,4 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | SYS-V19 | ACC-3          | inspection    | The reverse proxy instructions in [configuration](../operations/configuration.md#behind-a-reverse-proxy) say the three things the exposure contract names, and the paths they list are all the ones that sign a user in. |
 | SYS-V20 | SYS-4          | test          | smoke: "Django's refusals are in the container log (SYS-V20)": with debug off, a `POST /login/` without a CSRF token answers 403 and the container log gives the reason. The handler that carries it carries errors too. |
 | SYS-V21 | SYS-4          | demonstration | Once, in the dev app container, with Django's test client and the project's settings, first with `GULGRIR_DEBUG` false and then true: a view that raises, a host outside `GULGRIR_ALLOWED_HOSTS`, and a POST from an origin outside `GULGRIR_CSRF_TRUSTED_ORIGINS`. Each writes its traceback or reason to standard error once, the same in both runs. |
+| SYS-V22 | SYS-4, SYS-11  | demonstration | Once, on the release image with debug off and `GULGRIR_ALLOWED_HOSTS=a.example`: after two health checks the container is healthy and its log has no "Invalid HTTP_HOST header". `GET /login/` with `Host: a.example` answers 200; with `Host: b.example` it answers 400 and the log gives the reason. |

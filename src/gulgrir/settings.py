@@ -50,7 +50,8 @@ def normalize_environment(value: str) -> str:
 GULGRIR_ENV = normalize_environment(setting("GULGRIR_ENV", default="dev"))
 
 allowed_hosts = parse_env_list(setting("GULGRIR_ALLOWED_HOSTS", "DJANGO_ALLOWED_HOSTS"))
-ALLOWED_HOSTS = allowed_hosts or ["*"]
+# The health check asks for /login/ by the host 127.0.0.1.
+ALLOWED_HOSTS = [*allowed_hosts, "127.0.0.1"] if allowed_hosts else ["*"]
 
 CSRF_TRUSTED_ORIGINS = parse_env_list(
     setting("GULGRIR_CSRF_TRUSTED_ORIGINS", "DJANGO_CSRF_TRUSTED_ORIGINS")

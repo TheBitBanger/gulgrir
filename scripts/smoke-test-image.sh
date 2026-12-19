@@ -52,8 +52,9 @@ within() {
 [ -n "${SMOKE_IMAGE:-}" ] || docker build -q -f docker/app/Dockerfile --target runtime -t "$image" . >/dev/null
 
 # As an install: compose.yml unchanged in an empty directory, beside a .env holding only
-# secrets, the first superuser, the port and a pinned version (SYS-V15). The override only
-# shortens the image's health-check interval, which compose.yml doesn't set.
+# secrets, the first superuser, the port, a pinned version (SYS-V15) and an allowed host no
+# check uses (SYS-V2). The override only shortens the image's health-check interval, which
+# compose.yml doesn't set.
 cat >"$dir/.env" <<EOF
 GULGRIR_SECRET_KEY=$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=')
 GULGRIR_DB_PASSWORD=smoke
@@ -61,6 +62,7 @@ GULGRIR_ADMIN_USER=smoke
 GULGRIR_ADMIN_PASSWORD=smoke-password
 GULGRIR_PORT=$port
 GULGRIR_VERSION=${image#"$repo":}
+GULGRIR_ALLOWED_HOSTS=unused.example
 EOF
 cat >"$dir/compose.override.yml" <<EOF
 services:

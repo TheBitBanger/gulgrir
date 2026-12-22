@@ -15,7 +15,8 @@ stable is exactly what ran on `dev`. It also fast-forwards `master` to `rN`, so
 
 ## Cutting a release
 
-1. Run `make check` and `make smoke-test-image`, exercise the change in development, and
+1. Run `make check`, even if this commit passed before, because an advisory may have
+   appeared since. Run `make smoke-test-image`, exercise the change in development, and
    rehearse on a copy of the production backup
    ([restoring it into dev](environment.md#restore-a-production-backup)) if the release
    changes data or routing.

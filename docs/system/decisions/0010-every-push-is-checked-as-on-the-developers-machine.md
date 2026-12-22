@@ -1,6 +1,6 @@
 # 0010. Every push is checked as on the developer's machine, and releases publish the tested image
 
-- Status: accepted
+- Status: accepted; its warning-only audits superseded by [0017](0017-a-known-hole-in-a-shipped-package-fails-the-check.md) for what a release ships
 - Date: 2026-12-17
 
 ## Context

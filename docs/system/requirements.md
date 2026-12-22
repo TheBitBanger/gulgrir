@@ -35,6 +35,9 @@ skills, who value privacy.
 | SYS-15 | An administrator needs backups to be part of the product: taken whenever they ask from within the app, and on their own before every update, with nothing else to install or run. | A backup that takes extra setup gets skipped, and an update is when data is most at risk. |
 | SYS-16 | What an administrator installs needs to hold only what the app uses while it runs.                                                 | The rest wastes time and disk on their server, and every unused tool is one more thing that can have a security hole. |
 | SYS-17 | An administrator needs an upgrade to download only what changed since the version they run.                                         | A small fix shouldn't cost as much time as installing from nothing. |
+| SYS-18 | An administrator needs every release to ship without any known security hole that already has a fix.                               | The app holds their data and passwords, and they can't repair what is inside a release themselves. |
+| SYS-19 | The maintainer needs to be stopped by such a hole soon after it becomes known, in the parts being retired as much as in the new ones. | Old screens stay exposed until they are gone, and a warning that stops nothing gets ignored. |
+| SYS-20 | An administrator needs the parts a release takes from others to have been public long enough for a tampered one to be caught. A fix for a known security hole may come sooner, when the maintainer chooses it. | A hijacked version is usually caught within days, and taking it at once would put it on every install. |
 
 ## Out of scope
 

@@ -12,6 +12,20 @@ updates:
       app:
         patterns: ["*"]
 
+  # Poetry's packages; Dependabot files Poetry under pip.
+  - package-ecosystem: pip
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly
+    # Matches solver.min-release-age in poetry.toml.
+    cooldown:
+      default-days: 7
+    versioning-strategy: lockfile-only
+    groups:
+      python:
+        patterns: ["*"]
+
   - package-ecosystem: github-actions
     directory: /
     target-branch: dev

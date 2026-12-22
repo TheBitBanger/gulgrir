@@ -13,10 +13,11 @@ Numbered records of significant choices. Numbers are unique across the repositor
 | [0007](0007-compose-maps-database-settings.md)          | The compose file maps database settings to the database and backup services | accepted |
 | [0008](0008-django-reads-the-new-setting-names.md)     | Django reads the new setting names, falling back to the old ones | accepted |
 | [0009](0009-installs-download-the-compose-file-the-project-tests.md) | Installs download the compose file the project runs and tests | accepted |
-| [0010](0010-every-push-is-checked-as-on-the-developers-machine.md) | Every push is checked as on the developer's machine, and releases publish the tested image | accepted |
+| [0010](0010-every-push-is-checked-as-on-the-developers-machine.md) | Every push is checked as on the developer's machine, and releases publish the tested image | accepted; warning-only audits superseded by 0017 for what a release ships |
 | [0011](0011-the-new-app-signs-in-with-django-sessions.md) | The new app signs in with Django's sessions | accepted |
 | [0012](0012-the-app-limits-sizes-and-a-proxy-limits-rates.md) | The app limits request sizes; rate limits are left to a proxy | accepted |
 | [0013](0013-the-new-app-runs-timers-in-djangos-tables.md) | The new app runs timers in Django's tables | accepted |
 | [0014](0014-today-is-rows-of-names-and-times.md) | Today is rows of names and times, with a bar only for what is open | accepted |
 | [0015](0015-an-open-group-is-remembered-on-the-group.md) | An open group is remembered on the group, in Django's tables | accepted |
 | [0016](0016-the-image-is-assembled-from-build-stages.md) | The image is assembled from build stages on Debian slim | accepted |
+| [0017](0017-a-known-hole-in-a-shipped-package-fails-the-check.md) | A known hole in a package a release ships fails the check, in Django too | accepted |

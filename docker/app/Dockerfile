@@ -31,7 +31,7 @@ RUN mkdir -p /etc/apt/keyrings \
     && npm install -g "pnpm@${PNPM_VERSION}" \
     && rm -rf /var/lib/apt/lists/*
 
-RUN pip install --no-cache-dir "poetry==2.3.4" && python -m venv --without-pip /opt/venv
+RUN pip install --no-cache-dir "poetry==2.5.1" && python -m venv --without-pip /opt/venv
 
 # Only copy these files for better layer caching, when only the application code changes
 COPY pyproject.toml poetry.lock ./

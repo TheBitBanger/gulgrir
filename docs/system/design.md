@@ -48,6 +48,16 @@ Contracts and Verification bind; Structure describes the system as built.
 | ------- | -------- |
 | ACC-3   | The [reverse proxy instructions](../operations/configuration.md#behind-a-reverse-proxy) tell an administrator that the instance belongs behind a VPN or similar access layer, that the app doesn't limit how often someone tries to sign in, and that whoever exposes it anyway makes their proxy rate-limit every path that signs a user in: `/api/session`, and Django's `/login/` and `/admin/login/` until Django is removed. |
 
+### Packages from others
+
+| Serves         | Contract |
+| -------------- | -------- |
+| SYS-18, SYS-19 | `make check` fails when a published advisory names a package version the next release would ship: a Python package in `poetry.lock`'s main group or a browser library in the root `package.json`'s `dependencies`, whatever the severity, or a package of the new app, when it is high or critical. It judges the lockfiles, not what the dev container has installed. Findings against the Django side's development tools only warn. |
+| SYS-18         | Whoever cuts a release runs `make check` right before it, as [releasing](../development/releasing.md#cutting-a-release) says, because an advisory can appear after the commit was last checked. |
+| SYS-18, SYS-19 | An advisory with no fix yet is exempted alone, by its id, under a comment naming the package, so every other finding still fails the check. [Dependencies](../development/dependencies.md#known-security-holes) says where, for each audit. The exemption is removed when the fix is out. |
+| SYS-20         | A version of a Python package or of one of the new app's packages is locked only once it has been public for seven days. A security fix younger than that is let in by package name, and the name is removed once the fix is seven days old. A Poetry too old to apply the wait refuses to run in the project. |
+| SYS-18, SYS-20 | Each month Dependabot opens one pull request against `dev` that updates the Python packages in `poetry.lock`, within the ranges `pyproject.toml` allows and with the same seven-day wait. |
+
 ### Data ownership
 
 | Serves  | Contract |
@@ -190,6 +200,10 @@ with each release, the version and the commit.
 | SYS-15. To settle: where the backups live, how long they are kept, and whether an update stops when its backup fails. Until then the [backup service](../operations/backups.md) is a separate, optional part. | Backups move into the app |
 | SYS-16, stronger: the image also drops the unused parts of its base, such as pip. | A security report names one of them, or Django is removed |
 | SYS-17. To settle: how a release reuses the parts that didn't change without also keeping old security holes, since rebuilding everything is what picks up fixes today. | The smaller download still feels slow, or releases become frequent |
+| SYS-18, stronger: no known hole in the base image either, meaning Debian, Python, Node and pip. | Updates of the base images are tracked |
+| SYS-18, stronger: the new app's shipped packages fail on lower severities too. To settle: the libraries bundled into the screens are listed as development packages, beside tools that never ship. | A lower finding turns out to matter in a shipped package |
+| SYS-19, stronger: the maintainer hears about a hole on days when nobody pushes. | A hole sits unnoticed through a quiet spell |
+| SYS-20 for the Django screens' browser libraries. | One of them is updated |
 
 ## Verification
 
@@ -224,3 +238,7 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | SYS-V23 | SYS-4          | demonstration | Once: build the `runtime` image and read its labels with `docker image inspect`. The description says what Gulgrir is, and the source is an `https://` address that answers 200 and is the repository. The publish workflow sets only the version and the revision, so a release keeps the other two. |
 | SYS-V24 | SYS-16         | demonstration | Once: build the `runtime` image. In it, `command -v` finds none of `gcc`, `make`, `gpg`, `curl`, `git`, `npm`, `pnpm` and `poetry`; `/root` holds no cache or package store; the packages in its virtual environment are exactly the ones `poetry.lock` gives the main group on Linux; and `app/node_modules` holds only production packages. Record its size on disk and compressed beside the previous release's. |
 | SYS-V25 | SYS-11, SYS-16 | test          | smoke: every check runs on the `runtime` image, so a part either app needs to start, answer, sign in or run a timer that the image lacks fails before publishing. SYS-V12 covers the health check's own command. |
+| SYS-V26 | SYS-18, SYS-19 | test          | `make check`: "pip-audit (shipped)", "npm audit (shipped)" and "pnpm audit". |
+| SYS-V27 | SYS-20         | demonstration | Once, on a copy of the project, on a day when a package has a version less than seven days old that our ranges allow: `poetry update --lock` locks the older version; with that package named in `solver.min-release-age-exclude` it locks the new one; and Poetry 2.3.4 refuses to run, naming the version it needs. |
+| SYS-V28 | SYS-18, SYS-20 | demonstration | Once, after the push that adds it: GitHub's Dependabot log shows a run for the Python packages that read the configuration and finished without an error. Any pull request it opens targets `dev` and changes only `poetry.lock`. |
+| SYS-V29 | SYS-18, SYS-19 | inspection    | [Releasing](../development/releasing.md#cutting-a-release) tells whoever cuts a release to run `make check` first, and every exemption from an audit names a package that has no fix. |

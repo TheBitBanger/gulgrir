@@ -34,12 +34,22 @@ shows a check's output only when it fails.
 | build            | Vite builds the new app's screens into a temporary folder |
 | Django           | `check --deploy` |
 | secrets          | gitleaks, over the staged changes and over every commit in history |
-| dependencies     | the new app installs from its lockfile; `pnpm audit` |
+| dependencies     | the new app installs from its lockfile; `pnpm audit`; pip-audit and `npm audit` for the Django side |
 
-Any failure fails the run. The only exceptions are the Django stack's audits (bandit,
-pip-audit and `npm audit`), which print a one-line warning naming the command that lists
-their findings: that stack is being retired, and they have known findings. `pnpm audit`
-fails on high and critical findings and ignores lower ones.
+Any failure fails the run, except bandit and the audits of the Django side's development
+tools, which no install receives: they print a one-line warning naming the command that lists
+their findings
+([0017](../system/decisions/0017-a-known-hole-in-a-shipped-package-fails-the-check.md)). The
+audits of what a release ships fail it:
+
+| Check                 | Judges | Fails on |
+| --------------------- | ------ | -------- |
+| `pip-audit (shipped)` | the main group in `poetry.lock` | any finding |
+| `npm audit (shipped)` | `dependencies` in the root `package.json` | any finding |
+| `pnpm audit`          | every package of the new app | high and critical findings |
+
+They read the lockfiles, not what the dev container has installed.
+[Dependencies](dependencies.md#known-security-holes) says what to do when one fails.
 
 No check changes the code; only ignored tool caches get written. The formatters report what
 to change and you change it; `pnpm -C

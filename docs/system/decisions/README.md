@@ -19,3 +19,4 @@ Numbered records of significant choices. Numbers are unique across the repositor
 | [0013](0013-the-new-app-runs-timers-in-djangos-tables.md) | The new app runs timers in Django's tables | accepted |
 | [0014](0014-today-is-rows-of-names-and-times.md) | Today is rows of names and times, with a bar only for what is open | accepted |
 | [0015](0015-an-open-group-is-remembered-on-the-group.md) | An open group is remembered on the group, in Django's tables | accepted |
+| [0016](0016-the-image-is-assembled-from-build-stages.md) | The image is assembled from build stages on Debian slim | accepted |

@@ -14,6 +14,7 @@ Contracts and Verification bind; Structure describes the system as built.
 | SYS-10, SYS-13  | `compose.yml` keeps the project name `gulgrir` and the database volume `pgdata`, so an install that switches to it from the guide's old copy keeps its database. |
 | SYS-13          | An install that copied its compose file from the guide switches once, following [install](../operations/install.md): it moves its own changes, and the backup service if it runs one, into `compose.override.yml`, downloads `compose.yml`, gives `backups/` to `BACKUP_UID` if root owns it (the old copy ran the backup service as root; the override runs it as that user), and recreates the stack. |
 | SYS-4           | A published image's labels say what Gulgrir is, where its repository is, as an `https://` address that opens in a browser, and which release and commit it was built from. Someone who has only the image can so find the documentation that matches it: the release is also the repository's tag. |
+| SYS-16          | The published image holds its base system, Python, Node, the packages each app needs while it runs, the built screens and both apps' code. It holds no compiler, no download tool, no cache, and no package manager beyond those the base brings. |
 
 ### Upgrading
 
@@ -149,13 +150,32 @@ stays the required stack. None ships yet, so no seam is needed.
 
 ### Image
 
-Node and pnpm are installed in the Dockerfile's `base` stage, so the `runtime` and `qa`
-images both carry them; the CSS linters are installed only in `qa`. A `web` stage installs
-all of the new app's dependencies and builds the screens with Vite; the `runtime` image
-copies the result to `app/dist/web` and installs only production dependencies, since the
-screens' libraries are bundled. The `qa` image installs every dependency, so it can serve
-them live. The server's `.ts` files run directly with Node's type stripping, with no build
+Build stages do the installing and building, and the published image copies in only their
+results ([0016](decisions/0016-the-image-is-assembled-from-build-stages.md)):
+
+| Stage         | Starts from   | Adds | Ships |
+| ------------- | ------------- | ---- | ----- |
+| `base`        | Python slim   | the labels, entrypoint and health check both images share | |
+| `tools`       | `base`        | Node, pnpm and Poetry, with what it takes to download them | |
+| `python-deps` | `tools`       | Django's production packages, in a virtual environment | |
+| `node-deps`   | `tools`       | the new app's production packages | |
+| `web`         | `tools`       | all of the new app's packages, and the screens Vite builds with them | |
+| `runtime`     | `base`        | the system library Node needs, Node itself, the results of the three stages above, and both apps' code | published |
+| `qa`          | `tools`       | every package of both apps, the linters and gitleaks | dev only |
+
+The virtual environment keeps Django's packages apart from Poetry's own, so copying one
+folder takes exactly the right ones. It comes first on the image's `PATH`, so `python` and
+`gunicorn` mean the same to the entrypoint and to `docker exec`. The screens' libraries are
+bundled, so `runtime` needs only the server's packages; `qa` has them all, so it can serve the
+screens live. The server's `.ts` files run directly with Node's type stripping, with no build
 step. Django's static files are collected at build time and served by WhiteNoise.
+
+No stage has a compiler: every locked Python package comes ready-built. One that didn't would
+fail the build, and its compiler would go in `python-deps`.
+
+The image is likely to lose Django and to gain tools the app runs itself, such as a database
+dump. The first deletes `python-deps` and changes the base; the second is one more package in
+`runtime`. Neither needs a seam.
 
 The Dockerfile sets the labels that are the same in every build, the description and the
 repository, so a local build shows them too. The publish workflow sets the two that change
@@ -168,6 +188,8 @@ with each release, the version and the commit.
 | SYS-10 for tables the new app owns. To settle: its migrations run after Django's and are generated from its own tables only, never from the pulled schema; and deleting a row in Django must not fail on a new table that points to it, since Django cascades deletes in its own code and not in the database. | The first table the new app owns |
 | ACC-3, stronger: the app itself limits how often someone tries to sign in. To settle: it covers Django's `/login/` and `/admin/login/` as well as `/api/session` until Django is removed, and it tells clients apart behind a proxy without trusting an address a client can forge. | Internet-facing installs become supported |
 | SYS-15. To settle: where the backups live, how long they are kept, and whether an update stops when its backup fails. Until then the [backup service](../operations/backups.md) is a separate, optional part. | Backups move into the app |
+| SYS-16, stronger: the image also drops the unused parts of its base, such as pip. | A security report names one of them, or Django is removed |
+| SYS-17. To settle: how a release reuses the parts that didn't change without also keeping old security holes, since rebuilding everything is what picks up fixes today. | The smaller download still feels slow, or releases become frequent |
 
 ## Verification
 
@@ -200,3 +222,5 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | SYS-V21 | SYS-4          | demonstration | Once, in the dev app container, with Django's test client and the project's settings, first with `GULGRIR_DEBUG` false and then true: a view that raises, a host outside `GULGRIR_ALLOWED_HOSTS`, and a POST from an origin outside `GULGRIR_CSRF_TRUSTED_ORIGINS`. Each writes its traceback or reason to standard error once, the same in both runs. |
 | SYS-V22 | SYS-4, SYS-11  | demonstration | Once, on the release image with debug off and `GULGRIR_ALLOWED_HOSTS=a.example`: after two health checks the container is healthy and its log has no "Invalid HTTP_HOST header". `GET /login/` with `Host: a.example` answers 200; with `Host: b.example` it answers 400 and the log gives the reason. |
 | SYS-V23 | SYS-4          | demonstration | Once: build the `runtime` image and read its labels with `docker image inspect`. The description says what Gulgrir is, and the source is an `https://` address that answers 200 and is the repository. The publish workflow sets only the version and the revision, so a release keeps the other two. |
+| SYS-V24 | SYS-16         | demonstration | Once: build the `runtime` image. In it, `command -v` finds none of `gcc`, `make`, `gpg`, `curl`, `git`, `npm`, `pnpm` and `poetry`; `/root` holds no cache or package store; the packages in its virtual environment are exactly the ones `poetry.lock` gives the main group on Linux; and `app/node_modules` holds only production packages. Record its size on disk and compressed beside the previous release's. |
+| SYS-V25 | SYS-11, SYS-16 | test          | smoke: every check runs on the `runtime` image, so a part either app needs to start, answer, sign in or run a timer that the image lacks fails before publishing. SYS-V12 covers the health check's own command. |

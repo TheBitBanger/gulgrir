@@ -33,6 +33,8 @@ skills, who value privacy.
 | SYS-13 | An administrator needs their own choices kept apart from the stack the project ships, so taking a new one never loses them. Releases change that stack rarely, and when one does, it says so. | A hand merge on every upgrade is where self-hosters get stuck or lose settings. |
 | SYS-14 | An administrator needs to see which parts of the stack are required and which are optional, and to turn an optional part on without touching the stack the project ships. | Only the app and its database are required; anything else is a choice, and should cost nothing to skip. |
 | SYS-15 | An administrator needs backups to be part of the product: taken whenever they ask from within the app, and on their own before every update, with nothing else to install or run. | A backup that takes extra setup gets skipped, and an update is when data is most at risk. |
+| SYS-16 | What an administrator installs needs to hold only what the app uses while it runs.                                                 | The rest wastes time and disk on their server, and every unused tool is one more thing that can have a security hole. |
+| SYS-17 | An administrator needs an upgrade to download only what changed since the version they run.                                         | A small fix shouldn't cost as much time as installing from nothing. |
 
 ## Out of scope
 

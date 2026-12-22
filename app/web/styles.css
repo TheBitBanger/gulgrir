@@ -24,7 +24,12 @@
   --border: #3b4261;
   --input: #545c7e;
   --ring: #7aa2f7;
-  --group: #bb9af7;
+  --group-1: #7aa2f7;
+  --group-2: #ff9e64;
+  --group-3: #bb9af7;
+  --group-4: #73daca;
+  --group-5: #e0af68;
+  --group-6: #7dcfff;
   --running: #9ece6a;
 }
 
@@ -47,7 +52,12 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-group: var(--group);
+  --color-group-1: var(--group-1);
+  --color-group-2: var(--group-2);
+  --color-group-3: var(--group-3);
+  --color-group-4: var(--group-4);
+  --color-group-5: var(--group-5);
+  --color-group-6: var(--group-6);
   --color-running: var(--running);
 }
 

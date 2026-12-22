@@ -39,13 +39,12 @@ and different from the others. Use the theme's names, never a color directly.
 
 | Style | For |
 | ----- | --- |
-| `foreground`, semibold | What a thing is called, such as an item's title or an outermost group |
-| `foreground` | A group inside another |
+| `foreground`, semibold | What a thing is called, such as an item's title |
+| `foreground` | An item among the groups of today's time |
 | `foreground`, small | The detail that matters now, such as today's time |
-| `muted-foreground` | A single item among the groups of today's time |
-| `muted-foreground`, small | Every other detail, such as when an item was last tracked |
-| `group` | The group an item belongs to |
-| `group` in five shades, strongest first | The parts of today's time: each row's square, and its segment in the bar above |
+| `muted-foreground`, small | Every other detail, such as when an item was last tracked, and the units of a time |
+| `group-1` to `group-6` | A group, and nothing else: its name wherever it appears, semibold when it is an outermost one, its segment of a bar, and its blocks of the day *(planned)*. An outermost group and everything inside it share one ([0018](../system/decisions/0018-colour-means-group.md)) |
+| `muted-foreground`, where a group's colour would be | What is in no group |
 | `primary` | What can be pressed, and the page you are on |
 | `running` | The clock of what is being timed, the strongest thing on the screen; nothing else |
 | `foreground`, a small dot | The mark of what is being timed, wherever it isn't the clock |
@@ -53,8 +52,9 @@ and different from the others. Use the theme's names, never a color directly.
 | `card` | A panel set apart from the page's main content |
 
 A list has one line between rows, the row under the mouse lights up, and its lines and
-background end together. Content that stops growing on a wide screen leaves its space to
-something else, never to an empty strip.
+background end together. Where a row is only a name and a number, dots lead from one to the other
+instead of the lines, and only a row that can be pressed lights up. Content that stops growing on
+a wide screen leaves its space to something else, never to an empty strip.
 
 ## Django screens
 

@@ -36,6 +36,7 @@ export function TimersScreen() {
           >
             <Clock
               running={shown.state.running}
+              groups={shown.state.groups}
               clockOffset={shown.clockOffset}
               pressed={pressed}
               onPress={press}
@@ -44,7 +45,7 @@ export function TimersScreen() {
           {/* On a wide screen it scrolls by itself, so the clock stays in view. */}
           <section
             aria-label="Today"
-            className="border-b bg-card p-4 sm:-mx-6 sm:-mb-6 sm:min-h-48 sm:overflow-y-auto sm:border-b-0 sm:px-6 sm:pt-0 sm:pb-6"
+            className="border-b p-4 sm:-mx-6 sm:-mb-6 sm:min-h-48 sm:overflow-y-auto sm:border-b-0 sm:px-6 sm:pt-0 sm:pb-6"
           >
             <Today {...shown} presses={groupPresses} onPress={pressGroup} />
           </section>
@@ -65,6 +66,7 @@ export function TimersScreen() {
             <h2 className="px-4 pt-4 pb-1 text-sm text-muted-foreground">Last tracked first</h2>
             <ItemList
               items={shown.state.items}
+              groups={shown.state.groups}
               now={Date.parse(shown.state.now)}
               startLabel={shown.state.running.length > 0 ? "Switch" : "Start"}
               pressed={pressed}

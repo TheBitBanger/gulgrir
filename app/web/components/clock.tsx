@@ -2,21 +2,23 @@ import { ItemLabel } from "@/components/item-label";
 import { TimerButton } from "@/components/timer-button";
 import { secondsSince, timeOfDay, useServerNow, withSeconds } from "@/lib/time";
 import type { Press } from "@/lib/use-timers";
-import type { RunningItem, TimerAction } from "../../src/timers-state.ts";
+import type { Group, RunningItem, TimerAction } from "../../src/timers-state.ts";
 
 interface Props {
+  groups: Group[];
   clockOffset: number;
   pressed: Press | undefined;
   onPress: (action: TimerAction, item: number) => void;
 }
 
-function RunningTimer({ item, clockOffset, ...press }: Props & { item: RunningItem }) {
+function RunningTimer({ item, groups, clockOffset, ...press }: Props & { item: RunningItem }) {
   const now = useServerNow(clockOffset, item.startedAt);
   return (
     <li className="flex flex-col gap-2 @md:gap-4">
       <ItemLabel
         item={item}
         detail={`Since ${timeOfDay(item.startedAt, now)}`}
+        groups={groups}
         pressed={press.pressed}
         titleClassName="@md:text-2xl"
       />

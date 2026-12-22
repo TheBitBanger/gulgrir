@@ -1,6 +1,6 @@
 # 0014. Today is rows of names and times, with a bar only for what is open
 
-- Status: accepted
+- Status: accepted; the bars of open groups are superseded by [0018](0018-colour-means-group.md)
 - Date: 2026-12-19
 
 ## Context

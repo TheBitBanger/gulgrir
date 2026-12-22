@@ -2,6 +2,7 @@
   "name": "gulgrir",
   "private": true,
   "dependencies": {
+    "alpinejs": "^3.14.9",
     "flatpickr": "^4.6.13",
     "htmx.org": "^2.0.5"
   },

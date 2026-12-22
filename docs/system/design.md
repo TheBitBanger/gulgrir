@@ -58,6 +58,13 @@ Contracts and Verification bind; Structure describes the system as built.
 | SYS-20         | A version of a Python package or of one of the new app's packages is locked only once it has been public for seven days. A security fix younger than that is let in by package name, and the name is removed once the fix is seven days old. A Poetry too old to apply the wait refuses to run in the project. |
 | SYS-18, SYS-20 | Each month Dependabot opens one pull request against `dev` that updates the Python packages in `poetry.lock`, within the ranges `pyproject.toml` allows and with the same seven-day wait. |
 
+### What screens load
+
+| Serves         | Contract |
+| -------------- | -------- |
+| SYS-3, SYS-21  | Every script, style, font and image a screen loads comes from the instance itself: Django's from its static files, the new app's from `/assets/`. A link the user chooses to follow may lead anywhere. |
+| SYS-18, SYS-21 | A browser library a Django screen loads is an npm package in the root `package.json`'s `dependencies`, so the audit covers it. The repository holds a copy of its file, the same as in the version `package-lock.json` names; `npm run sync:vendor` makes the copy. |
+
 ### Data ownership
 
 | Serves  | Contract |
@@ -76,6 +83,7 @@ Both run in one container image. Stack choices are in [decisions/](decisions/REA
 | ------------------- | -------------------------------------------------------- |
 | `src/gulgrir/`      | project settings and URL root                            |
 | `src/tracker/`      | the single app: models, views, services, templates, static |
+| `src/tracker/static/tracker/vendor/` | copies of the browser libraries Django's screens load: Alpine for menus, flatpickr for dates, htmx for partial updates |
 | `src/manage.py`     | Django entry point                                       |
 | `app/src/`          | the new app's server: the [configuration](configuration/design.md) check, the front door, and its routes |
 | `app/web/`          | the new app's screens, built by Vite ([UI](../development/ui.md)) |
@@ -204,12 +212,13 @@ with each release, the version and the commit.
 | SYS-18, stronger: the new app's shipped packages fail on lower severities too. To settle: the libraries bundled into the screens are listed as development packages, beside tools that never ship. | A lower finding turns out to matter in a shipped package |
 | SYS-19, stronger: the maintainer hears about a hole on days when nobody pushes. | A hole sits unnoticed through a quiet spell |
 | SYS-20 for the Django screens' browser libraries. | One of them is updated |
+| SYS-21, stronger: the browser itself refuses anything from outside, on both apps' screens. | Covers or other content from an outside provider are about to be added |
 
 ## Verification
 
 Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 `make smoke-test-image` and by the publish workflow before it pushes anything; the others are in
-`app/test/front-door.test.ts`, except SYS-V18.
+`app/test/front-door.test.ts` unless their row says otherwise.
 
 | ID      | Serves         | Method        | Check |
 | ------- | -------------- | ------------- | ----- |
@@ -242,3 +251,6 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | SYS-V27 | SYS-20         | demonstration | Once, on a copy of the project, on a day when a package has a version less than seven days old that our ranges allow: `poetry update --lock` locks the older version; with that package named in `solver.min-release-age-exclude` it locks the new one; and Poetry 2.3.4 refuses to run, naming the version it needs. |
 | SYS-V28 | SYS-18, SYS-20 | demonstration | Once, after the push that adds it: GitHub's Dependabot log shows a run for the Python packages that read the configuration and finished without an error. Any pull request it opens targets `dev` and changes only `poetry.lock`. |
 | SYS-V29 | SYS-18, SYS-19 | inspection    | [Releasing](../development/releasing.md#cutting-a-release) tells whoever cuts a release to run `make check` first, and every exemption from an audit names a package that has no fix. |
+| SYS-V30 | SYS-3, SYS-21  | test          | `src/tracker/tests/test_templates.py`: "no template loads anything from another site (SYS-V30)". It reads every Django template and names the file and address of any script, style, image, frame or media loaded from another site. Links to follow don't count. |
+| SYS-V31 | SYS-21         | demonstration | Once, on the release image, signed in, with the browser's network log open: load the library, an item, the filters, the time dashboard, each settings page, and the new app's sign-in and timers. Every request goes to the instance. On Django's screens the settings menu opens and closes; a multiple-choice filter opens, and closes on a click outside it; and the time dashboard shows the fields of the period type chosen. |
+| SYS-V32 | SYS-18, SYS-21 | inspection    | Every file in `src/tracker/static/tracker/vendor/` except its README is identical to the one in the package version `package-lock.json` names, and that package is in the root `package.json`'s `dependencies`. |

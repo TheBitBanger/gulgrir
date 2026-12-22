@@ -8,6 +8,18 @@ const rootDir = path.resolve(__dirname, "..");
 
 const copies = [
   {
+    from: path.join(rootDir, "node_modules", "alpinejs", "dist", "cdn.min.js"),
+    to: path.join(
+      rootDir,
+      "src",
+      "tracker",
+      "static",
+      "tracker",
+      "vendor",
+      "alpine.min.js",
+    ),
+  },
+  {
     from: path.join(rootDir, "node_modules", "htmx.org", "dist", "htmx.min.js"),
     to: path.join(
       rootDir,

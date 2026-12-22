@@ -38,6 +38,7 @@ skills, who value privacy.
 | SYS-18 | An administrator needs every release to ship without any known security hole that already has a fix.                               | The app holds their data and passwords, and they can't repair what is inside a release themselves. |
 | SYS-19 | The maintainer needs to be stopped by such a hole soon after it becomes known, in the parts being retired as much as in the new ones. | Old screens stay exposed until they are gone, and a warning that stops nothing gets ignored. |
 | SYS-20 | An administrator needs the parts a release takes from others to have been public long enough for a tampered one to be caught. A fix for a known security hole may come sooner, when the maintainer chooses it. | A hijacked version is usually caught within days, and taking it at once would put it on every install. |
+| SYS-21 | A user needs every screen to load all it needs from their own instance.                                                            | An outside site would learn when they use the app and could change what runs in their session, and a screen would break whenever that site is out of reach. |
 
 ## Out of scope
 

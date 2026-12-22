@@ -43,7 +43,7 @@ and different from the others. Use the theme's names, never a color directly.
 | `foreground` | An item among the groups of today's time |
 | `foreground`, small | The detail that matters now, such as today's time |
 | `muted-foreground`, small | Every other detail, such as when an item was last tracked, and the units of a time |
-| `group-1` to `group-6` | A group, and nothing else: its name wherever it appears, semibold when it is an outermost one, its segment of a bar, and its blocks of the day *(planned)*. An outermost group and everything inside it share one ([0018](../system/decisions/0018-colour-means-group.md)) |
+| `group-1` to `group-6` | A group, and nothing else: its name wherever it appears, semibold when it is an outermost one, its segment of a bar, and its blocks of the day. An outermost group and everything inside it share one ([0018](../system/decisions/0018-colour-means-group.md)) |
 | `muted-foreground`, where a group's colour would be | What is in no group |
 | `primary` | What can be pressed, and the page you are on |
 | `running` | The clock of what is being timed, the strongest thing on the screen; nothing else |

@@ -13,13 +13,15 @@ interface Props {
   /** Its action is under way. */
   busy: boolean;
   disabled: boolean;
+  /** Fills the icon's shape. */
+  solid?: boolean;
   onClick: () => void;
   /** For its size only; its look is the same everywhere. */
   className?: string;
 }
 
 /** The app's icon button; how it is used is in docs/development/ui.md. */
-export function IconButton({ icon: Icon, label, target, busy, className, ...props }: Props) {
+export function IconButton({ icon: Icon, label, target, busy, solid, className, ...props }: Props) {
   return (
     <Tooltip>
       <TooltipTrigger
@@ -39,7 +41,7 @@ export function IconButton({ icon: Icon, label, target, busy, className, ...prop
         {busy ? (
           <Spinner aria-hidden className="size-2/5" />
         ) : (
-          <Icon aria-hidden className="size-2/5 fill-current" />
+          <Icon aria-hidden className={cn("size-2/5", solid && "fill-current")} />
         )}
       </TooltipTrigger>
       <TooltipContent>{label}</TooltipContent>

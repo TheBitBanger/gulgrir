@@ -2,9 +2,9 @@
 
 Contracts and Verification bind; Structure describes the code as built.
 
-The new app has the timers screen, with today's time by group. Everything else about time
-(correcting entries, adding past time, arranging groups, goals, the dashboard) is still
-Django's.
+The new app has the timers screen, with today's time by group and the day as it went.
+Everything else about time (correcting entries, adding past time, arranging groups, goals, the
+dashboard) is still Django's.
 
 ## Contracts
 
@@ -57,10 +57,10 @@ items.
 | TIM-16        | Pressing a group's row opens or closes it at once, without waiting for the server, and several can be pressed in a row. When the server doesn't keep the change, the group goes back to how it was and says so. |
 | SYS-11        | Until a feature moves, the old app is one press away: a title opens the item's page, and the menu has Items (`/my/items/`) and Time (`/my/time/`). Every signed-in page of the old app has a Timers link to `/timers`. |
 
-### The day as it went *(planned)*
+### The day as it went
 
-From here on, a wide screen is at least 1024 pixels wide. Anything narrower gets the phone's
-arrangement.
+Here and in the contracts above, a wide screen is at least 1024 pixels wide. Anything narrower
+gets the phone's arrangement.
 
 | Serves        | Contract |
 | ------------- | -------- |
@@ -68,7 +68,7 @@ arrangement.
 | TIM-15        | `dayFrom` is the first time the hour they chose comes around once the user's day has started, that moment included, in their time zone. It can still lie ahead. |
 | TIM-15        | They choose that hour on the old app's Time settings page, next to the day cutoff, as "Show my day from". It is 08:00 until they do. Saving the form with anything there that isn't a time of day is refused with a message, and saves none of it. |
 | TIM-15        | The day has one block for each entry and for whatever is being timed, placed and sized to scale by when it started and ended. What is being timed ends now, so it grows. Where nothing was tracked there is nothing. |
-| TIM-15        | It runs until now, from `dayFrom` or from the first block when that is earlier. While `dayFrom` lies ahead and nothing was tracked, it is empty. It fills the height it has, except that it never shows less than an hour. Lines mark whole hours, as many as fit, and one marks now. Times of day are the device's, as in the clock. |
+| TIM-15        | It runs until now, from `dayFrom` or from the first block when that is earlier. While `dayFrom` lies ahead and nothing was tracked, it is empty. It fills the height it has. While it is less than an hour long it is drawn as a whole hour, and what comes after now is empty. Lines mark whole hours, as many as fit, and one marks now. Times of day are the device's, as in the clock. |
 | TIM-14, TIM-15 | A block has its group's colour. It names its item, with its times and how long it took, as far as they fit; one too thin for words stays wide enough to point at. Of two that overlap, the one that started later lies on top and leaves an edge of the other in view. |
 | TIM-15        | A line above the day tells when the first timer started, or that there is none yet. Pointing at a block, or focusing it, shows its item, its times and how long it took there instead, and pressing it keeps them there. A long title is cut short in that line; the times never are. A screen reader gets the blocks as a list of buttons that say the same. |
 | TIM-9, SYS-11 | The title in that line opens the item's page in the old app, where a wrong time is corrected. |
@@ -84,7 +84,8 @@ arrangement.
 | `app/src/timers-state.ts` | The shape of the timers state, shared with the screen. |
 | `app/src/db/timers.ts`    | The queries. A change runs in one transaction that first locks the user's own row, which puts one person's presses in order; then it locks the items it changes, as Django does. |
 | `app/web/lib/today.ts`    | Turns the timers state and a moment into today's rows, with their times, order and marks. It knows nothing of the screen. |
-| `app/web/`                | The screen, from four components: the menu, the clock, today and the list. |
+| `app/web/lib/day.ts`      | Turns the timers state and a moment into the day's span and its blocks, as moments, not pixels. It knows nothing of the screen either. |
+| `app/web/`                | The screen, from five components: the menu, the clock, today, the day and the list. |
 
 A timer is only a start time on the item, kept in the database. Nothing has to keep running for
 it to count, which is why it survives a closed app or a restarted server.
@@ -99,12 +100,6 @@ Which groups are open is kept on the group itself, as a column Django's migratio
 the items in no group on the layout
 ([0015](../decisions/0015-an-open-group-is-remembered-on-the-group.md)). The database fills in
 the column's default, so an older release can still add groups after an upgrade is undone.
-
-### The day's parts *(planned)*
-
-`app/web/lib/day.ts` turns the timers state and a moment into the day's span and its blocks, as
-moments, not pixels. Like `today.ts`, it knows nothing of the screen. The day is a fifth
-component.
 
 The day comes with the timers state, not from a route of its own. A block, its row and the
 clock then change at the same moment when a timer stops, and one query reads both an item's time
@@ -139,7 +134,7 @@ now. Nothing more is built for that now.
 
 Tests not named `smoke` are in `app/test/timers.test.ts` and run against a disposable PostgreSQL
 database that Django's migrations created. TIM-V8 needs no database and is in
-`app/test/today.test.ts`; TIM-V13 needs none either and goes in `app/test/day.test.ts`.
+`app/test/today.test.ts`; TIM-V13 needs none either and is in `app/test/day.test.ts`.
 
 | ID     | Serves                | Method        | Check |
 | ------ | --------------------- | ------------- | ----- |
@@ -154,6 +149,6 @@ database that Django's migrations created. TIM-V8 needs no database and is in
 | TIM-V9 | TIM-16, ACC-1, ACC-3  | test          | "a group stays as it was left (TIM-V9)": the groups of the default layout and their paths, all closed at first; a nested group and the items in no group, opened in one session, are open in another, and closed again; a repeat changes nothing; groups added without the new column, as an older release adds them, work the same. Another user's group and one of another layout answer 404, and what isn't a JSON request of the right shape is refused; neither changes anything. |
 | TIM-V10 | TIM-14, TIM-16       | demonstration | Once, on the dev stack, at desktop and phone width, with the copy of real data: the total and the groups match the old dashboard's for today. Start an item in a nested group; its time, its groups' and the total grow together, and the mark follows. Open a group down to its items. The other window shows the same groups open within 30 seconds. Stop the container and press a group; it goes back and says so. On the phone, today's time stands above the list and the clock stays in view. A screen reader's tree names each row with its time and whether it is open. |
 | TIM-V11 | TIM-6, TIM-7, TIM-14 | demonstration | Once, on the dev stack, at desktop and phone width, with the copy of real data: each outermost group has its own colour, the same in its row, its square, its segment, the clock and the list, and everything inside it shares it. Track something in another group; no colour changes. Hours and minutes line up down the rows, in groups and items alike, and every row has its dots, one whose name wraps included. |
-| TIM-V12 *(planned)* | TIM-15               | test          | "what the day is made of (TIM-V12)": for two users who set different cutoffs and time zones, neither of them the default, today's entries are on the item they belong to, running or not, oldest first; one that began before the cutoff is whole, and yesterday's and a completion's are absent. `dayFrom` follows the chosen hour, falls on the next calendar day for an hour before that user's cutoff, and is 08:00 for a profile added without the new column, as an older release adds it. |
-| TIM-V13 *(planned)* | TIM-15               | test          | "the day's blocks (TIM-V13)": the span starts at the chosen hour, at an earlier block, and at the first block while that hour lies ahead; it ends now and is never shorter than an hour; what is being timed has a block that grows; blocks are in order of their start, and one that overlaps an earlier one says so. |
-| TIM-V14 *(planned)* | TIM-5, TIM-9, TIM-15, SYS-7, SYS-11 | demonstration | Once, on the dev stack, at 1024 and 1600 pixels and at phone width: the day's blocks match the old app's history for today, and an empty stretch shows where nothing was tracked. Start, switch and stop; the block, the row and the clock change together. Point at a thin block, press it, and follow its title to the old app. Look closer and back; early in the day the magnifier can't be pressed. Change the hour in the old app; the day follows. Clear it and save; the page says why it refused and nothing changed. On the phone, open and close the day, and scroll it while looking closer. Go through the day with the keyboard, and read its blocks in a screen reader's tree. |
+| TIM-V12 | TIM-15               | test          | "what the day is made of (TIM-V12)": for two users who set different cutoffs and time zones, neither of them the default, today's entries are on the item they belong to, running or not, oldest first; one that began before the cutoff is whole, and yesterday's and a completion's are absent. `dayFrom` follows the chosen hour, falls on the next calendar day for an hour before that user's cutoff, and is 08:00 for a profile added without the new column, as an older release adds it. |
+| TIM-V13 | TIM-15               | test          | "the day's blocks (TIM-V13)": the span starts at the chosen hour, at an earlier block, and at the first block while that hour lies ahead; it ends now, or an hour after its start when that is later; what is being timed has a block that grows; blocks are in order of their start, and one that overlaps an earlier one says so. |
+| TIM-V14 | TIM-5, TIM-9, TIM-15, SYS-7, SYS-11 | demonstration | Once, on the dev stack, at 1024 and 1600 pixels and at phone width: the day's blocks match the old app's history for today, and an empty stretch shows where nothing was tracked. Start, switch and stop; the block, the row and the clock change together. Point at a thin block, press it, and follow its title to the old app. Look closer and back; early in the day the magnifier can't be pressed. Change the hour in the old app; the day follows. Clear it and save; the page says why it refused and nothing changed. On the phone, open and close the day, and scroll it while looking closer. Go through the day with the keyboard, and read its blocks in a screen reader's tree. |

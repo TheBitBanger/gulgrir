@@ -13,7 +13,7 @@ interface Presses {
   onPress: (group: GroupRow["group"], open: boolean) => void;
 }
 
-const ROW = "gap-2.5 px-1.5 py-3 leading-[1.2] items-baseline-last sm:py-2.25";
+const ROW = "gap-2.5 px-1.5 py-3 leading-[1.2] items-baseline-last lg:py-2.25";
 
 const keyOf = (row: TodayRow) => ("item" in row ? `item ${row.item}` : `group ${row.group}`);
 

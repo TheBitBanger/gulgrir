@@ -34,8 +34,8 @@ export function ago(time: string, now: number): string {
   return unit ? relative.format(-Math.floor(seconds / length), unit) : "just now";
 }
 
-/** The time of day on this device, with the weekday when that isn't today. */
-export function timeOfDay(time: string, now: number): string {
+/** The time of day on this device, with the weekday when that isn't the day of `now`, if given. */
+export function timeOfDay(time: string | number, now = time): string {
   const date = new Date(time);
   const isToday = date.toDateString() === new Date(now).toDateString();
   return date.toLocaleTimeString([], {

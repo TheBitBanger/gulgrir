@@ -1,9 +1,16 @@
 // What the timers routes answer, in a file of its own so the screen can share it.
+export interface Entry {
+  startedAt: string;
+  endedAt: string;
+}
+
 export interface TrackedItem {
   id: number;
   title: string;
   group: string[];
   todaySeconds: number;
+  /** Oldest first. */
+  entries: Entry[];
 }
 
 export interface RunningItem extends TrackedItem {
@@ -23,6 +30,7 @@ export interface Group {
 
 export interface TimersState {
   now: string;
+  dayFrom: string;
   todaySeconds: number;
   running: RunningItem[];
   items: IdleItem[];

@@ -10,10 +10,12 @@ interface Item {
   title: string;
   group: string[];
   todaySeconds: number;
+  entries: { startedAt: string; endedAt: string }[];
 }
 
 interface TimersState {
   now: string;
+  dayFrom: string;
   todaySeconds: number;
   running: (Item & { startedAt: string })[];
   items: (Item & { lastTrackedAt: string | null })[];
@@ -94,11 +96,13 @@ const chooseLayout = (user: User, layout: number | null) =>
     layout,
   ]);
 
+const TIMES = ["now", "dayFrom", "startedAt", "endedAt", "lastTrackedAt"];
+
 // The state, with its times in one notation so they can be compared.
 const readState = async (res: Response): Promise<TimersState> => {
   expect(res.status).toBe(200);
   return JSON.parse(await res.text(), (key, value) => {
-    if (!["now", "startedAt", "lastTrackedAt"].includes(key) || value === null) return value;
+    if (!TIMES.includes(key) || value === null) return value;
     expect(value).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?(Z|\+00:00)$/);
     return new Date(value).toISOString();
   });
@@ -304,10 +308,11 @@ describe("lists what can be started (TIM-V3)", () => {
     const state = await getState(ana);
     const after = Date.now();
 
-    const nothingToday = { group: [], todaySeconds: 0 };
+    const nothingToday = { group: [], todaySeconds: 0, entries: [] };
     const at = (time: number) => new Date(time).toISOString();
     expect(state).toEqual({
       now: expect.any(String),
+      dayFrom: expect.any(String), // TIM-V12 checks it.
       todaySeconds: 0,
       running: [
         {
@@ -635,5 +640,84 @@ describe("a group stays as it was left (TIM-V9)", () => {
     const close = await post(ana, "/api/timers/close", body(opened), contentType);
     expect(close.status).toBe(status);
     expect(openIn(await getState(ana))).toEqual([opened]);
+  });
+});
+
+describe("what the day is made of (TIM-V12)", () => {
+  // Its zone is chosen so that its clock shows this hour now, or the next where that is UTC. `at`
+  // takes hours since midnight there.
+  const placeAt = (hour: number) => {
+    const now = Date.now();
+    const fromUtc = hour - new Date(now).getUTCHours() || 1;
+    const offset = fromUtc < -11 ? fromUtc + 24 : fromUtc;
+    const midnight = Math.floor((now + offset * HOUR) / DAY) * DAY - offset * HOUR;
+    return {
+      timezone: `Etc/GMT${offset > 0 ? "-" : "+"}${Math.abs(offset)}`, // Its signs are reversed.
+      at: (hours: number) => midnight + hours * HOUR,
+    };
+  };
+  const span = (start: number, end: number) => ({
+    startedAt: new Date(start).toISOString(),
+    endedAt: new Date(end).toISOString(),
+  });
+
+  it("today's entries, whole and oldest first, on the item they belong to", async () => {
+    // Ana's day started this morning, and Bob's yesterday morning.
+    const noon = placeAt(12);
+    const night = placeAt(2);
+    const ana = await addSignedInUser({ timezone: noon.timezone, cutoff: "03:00" });
+    const bob = await addSignedInUser({ timezone: night.timezone, cutoff: "05:30" });
+    const add = async (user: User, at: (hours: number) => number, entries: [number, number][]) => {
+      const item = await addItem(user, "Idle");
+      for (const [start, end] of entries) await addEntry(item, at(start), at(end));
+      await addCompletion(item);
+      return item;
+    };
+    const anas = await add(ana, noon.at, [
+      [9, 9.5],
+      [1, 3.25],
+      [0.5, 2.75],
+    ]);
+    const bobs = await add(bob, night.at, [
+      [0.25, 0.5],
+      [-20, -18.25],
+      [-20.5, -19],
+    ]);
+    const running = await addItem(ana, "Running", { runningSince: ago(MINUTE) });
+    await addEntry(running, noon.at(10), noon.at(10.25));
+    await addEntry(running, noon.at(5), noon.at(6));
+    const untouched = await addItem(bob, "Untouched", { runningSince: ago(MINUTE) });
+
+    const [anasState, bobsState] = [await getState(ana), await getState(bob)];
+
+    const entriesIn = ({ running, items }: TimersState) =>
+      Object.fromEntries([...running, ...items].map(({ id, entries }) => [id, entries]));
+    expect(entriesIn(anasState)).toEqual({
+      [anas]: [span(noon.at(1), noon.at(3.25)), span(noon.at(9), noon.at(9.5))],
+      [running]: [span(noon.at(5), noon.at(6)), span(noon.at(10), noon.at(10.25))],
+    });
+    expect(entriesIn(bobsState)).toEqual({
+      [bobs]: [span(night.at(-20), night.at(-18.25)), span(night.at(0.25), night.at(0.5))],
+      [untouched]: [],
+    });
+  });
+
+  // Hours since midnight on the user's calendar, so 26 is 02:00 tomorrow.
+  it.each<[string, number, string, string | undefined, number]>([
+    ["08:00 for a profile without the column", 12, "03:00", undefined, 8],
+    ["08:00 yesterday for one whose day started then", 2, "05:30", undefined, -16],
+    ["the chosen hour", 12, "03:00", "09:30", 9.5],
+    ["the chosen hour yesterday, when the day started then", 2, "05:30", "07:15", -16.75],
+    ["the chosen hour while it lies ahead", 12, "03:00", "20:00", 20],
+    ["the next calendar day for an hour before the cutoff", 12, "03:00", "02:00", 26],
+    ["the next calendar day for one whose day started yesterday", 2, "05:30", "04:00", 4],
+    ["the day's start when the chosen hour is the cutoff", 2, "05:30", "05:30", -18.5],
+  ])("is shown from %s", async (_, hour, cutoff, dayFrom, expected) => {
+    const { timezone, at } = placeAt(hour);
+    const user = await addSignedInUser({ timezone, cutoff, ...(dayFrom && { dayFrom }) });
+
+    const state = await getState(user);
+
+    expect(state.dayFrom).toBe(new Date(at(expected)).toISOString());
   });
 });

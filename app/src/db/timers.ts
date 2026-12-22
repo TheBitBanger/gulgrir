@@ -1,7 +1,7 @@
 // Timers in Django's tables; what may be written is in docs/system/design.md, Data ownership.
 import { and, asc, desc, eq, isNotNull, or, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { Group, TimerAction, TimersState } from "../timers-state.ts";
+import type { Entry, Group, TimerAction, TimersState } from "../timers-state.ts";
 import {
   authUser,
   trackerItem,
@@ -16,13 +16,20 @@ import {
 type Reader = Pick<NodePgDatabase, "select">;
 
 // Not in SQL: PostgreSQL's image lacks some of the time zones Django offers, such as US/Pacific.
-function dayOf(now: Date, timeZone: string, cutoff: string): { start: string; end: string } {
+function dayOf(now: Date, timeZone: string, cutoff: string, shownFrom: string) {
   const local = Temporal.Instant.fromEpochMilliseconds(now.getTime()).toZonedDateTimeISO(timeZone);
   const date = local.toPlainDate();
   const day = Temporal.PlainTime.compare(local, cutoff) < 0 ? date.subtract({ days: 1 }) : date;
-  const startOf = (date: Temporal.PlainDate) =>
-    date.toZonedDateTime({ timeZone, plainTime: cutoff }).toInstant().toString();
-  return { start: startOf(day), end: startOf(day.add({ days: 1 })) };
+  const next = day.add({ days: 1 });
+  const at = (date: Temporal.PlainDate, plainTime: string) =>
+    date.toZonedDateTime({ timeZone, plainTime }).toInstant();
+  const start = at(day, cutoff);
+  const from = at(day, shownFrom);
+  return {
+    start: start.toString(),
+    end: at(next, cutoff).toString(),
+    from: (Temporal.Instant.compare(from, start) < 0 ? at(next, shownFrom) : from).toString(),
+  };
 }
 
 async function readDefaultLayout(db: Reader, userId: number) {
@@ -70,11 +77,12 @@ export async function readTimers(db: Reader, userId: number): Promise<TimersStat
     .select({
       timeZone: trackerProfile.timezone,
       cutoff: trackerProfile.timeDashboardDayCutoff,
+      shownFrom: trackerProfile.timeDashboardDayFrom,
     })
     .from(trackerProfile)
     .where(eq(trackerProfile.userId, userId));
   if (!profile) throw new Error(`user ${userId} has no profile`);
-  const today = dayOf(now, profile.timeZone, profile.cutoff);
+  const today = dayOf(now, profile.timeZone, profile.cutoff, profile.shownFrom);
   const layout = await readDefaultLayout(db, userId);
   const groups = layout ? await readGroups(db, layout.id) : [];
   const paths = new Map(groups.map(({ id, path }) => [id, path]));
@@ -84,6 +92,8 @@ export async function readTimers(db: Reader, userId: number): Promise<TimersStat
     THEN coalesce(nullif(${trackerUseritem.titleOverride}, ''), '(untitled project)')
     ELSE coalesce(${trackerItem.title}, '(untitled)') END`;
   const lastTrackedAt = sql<string | null>`max(${trackerUseritemhistory.endedAt})`;
+  const isToday = sql`${trackerUseritemhistory.endedAt} >= ${today.start}
+    AND ${trackerUseritemhistory.endedAt} < ${today.end}`;
   const rows = await db
     .select({
       id: trackerUseritem.id,
@@ -92,10 +102,14 @@ export async function readTimers(db: Reader, userId: number): Promise<TimersStat
       startedAt: trackerUseritem.timerStartedAt,
       lastTrackedAt,
       todaySeconds: sql<number>`floor(extract(epoch FROM coalesce(
-        sum(${trackerUseritemhistory.duration}) FILTER (WHERE
-          ${trackerUseritemhistory.endedAt} >= ${today.start}
-          AND ${trackerUseritemhistory.endedAt} < ${today.end}),
-        '0')))::int`,
+        sum(${trackerUseritemhistory.duration}) FILTER (WHERE ${isToday}), '0')))::int`,
+      entries: sql<Entry[]>`coalesce(
+        json_agg(
+          json_build_object(
+            'startedAt', ${trackerUseritemhistory.startedAt},
+            'endedAt', ${trackerUseritemhistory.endedAt}
+          ) ORDER BY ${trackerUseritemhistory.startedAt}
+        ) FILTER (WHERE ${isToday}), '[]')`,
     })
     .from(trackerUseritem)
     .leftJoin(trackerItem, eq(trackerItem.id, trackerUseritem.itemId))
@@ -125,13 +139,21 @@ export async function readTimers(db: Reader, userId: number): Promise<TimersStat
 
   const state: TimersState = {
     now: now.toISOString(),
+    dayFrom: today.from,
     todaySeconds: 0,
     running: [],
     items: [],
     groups,
   };
-  for (const { groupId, startedAt, lastTrackedAt, ...item } of rows) {
-    const tracked = { ...item, group: paths.get(groupId) ?? [] };
+  for (const { groupId, startedAt, lastTrackedAt, entries, ...item } of rows) {
+    const tracked = {
+      ...item,
+      group: paths.get(groupId) ?? [],
+      entries: entries.map(({ startedAt, endedAt }) => ({
+        startedAt: new Date(startedAt).toISOString(),
+        endedAt: new Date(endedAt).toISOString(),
+      })),
+    };
     state.todaySeconds += item.todaySeconds;
     if (startedAt) {
       state.running.push({ ...tracked, startedAt: new Date(startedAt).toISOString() });

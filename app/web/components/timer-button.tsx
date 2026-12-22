@@ -24,6 +24,7 @@ export function TimerButton({ label, action, item, pressed, onPress, className }
   return (
     <IconButton
       icon={icon}
+      solid
       label={busy ? busyLabel : label}
       target={item.title}
       busy={busy}

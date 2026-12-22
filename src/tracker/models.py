@@ -256,6 +256,9 @@ class Profile(models.Model):
     time_dashboard_expand_depth = models.PositiveSmallIntegerField(default=3)
     time_dashboard_sort_dir = models.CharField(max_length=4, default="desc")
     time_dashboard_day_cutoff = models.TimeField(default=time(0, 0))
+    time_dashboard_day_from = models.TimeField(
+        default=time(8, 0), db_default=time(8, 0)
+    )
     time_default_layout = models.ForeignKey(
         "TimeLayout",
         null=True,

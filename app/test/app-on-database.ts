@@ -59,15 +59,20 @@ export async function insert(table: string, row: Record<string, unknown>): Promi
 
 let users = 0;
 
-/** A user as Django creates one, profile included. */
+/**
+ * A user as Django creates one, profile included. Without `dayFrom`, the profile is added as an
+ * older release adds it, without that column.
+ */
 export async function addUser({
   id,
   timezone = "America/Mexico_City",
   cutoff = "00:00",
+  dayFrom,
 }: {
   id?: number;
   timezone?: string;
   cutoff?: string;
+  dayFrom?: string;
 } = {}) {
   users += 1;
   const username = `user-${process.pid}-${users}`;
@@ -87,6 +92,7 @@ export async function addUser({
     user_id: userId,
     timezone,
     time_dashboard_day_cutoff: cutoff,
+    ...(dayFrom && { time_dashboard_day_from: dayFrom }),
     date_format: "%d/%m/%Y",
     theme: "system",
     time_dashboard_mode: "",

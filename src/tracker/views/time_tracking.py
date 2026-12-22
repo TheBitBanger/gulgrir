@@ -1,6 +1,7 @@
 import json
 from datetime import date, time
 
+from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
@@ -308,6 +309,23 @@ def time_dashboard_preferences_update(request):
     if range_start and range_end and range_start > range_end:
         range_start, range_end = range_end, range_start
 
+    response = redirect("time_settings")
+    if next_url and url_has_allowed_host_and_scheme(
+        next_url,
+        allowed_hosts={request.get_host()},
+        require_https=request.is_secure(),
+    ):
+        response = redirect(next_url)
+
+    try:
+        day_from = forms.TimeField().clean(request.POST.get("day_from"))
+    except forms.ValidationError:
+        messages.error(
+            request,
+            "Show my day from: Enter a time of day, such as 08:00. Nothing was saved.",
+        )
+        return response
+
     profile, _ = Profile.objects.get_or_create(user=request.user)
     profile.time_dashboard_mode = mode if mode in {"last", "range"} else "last"
     profile.time_dashboard_window_key = (
@@ -322,6 +340,7 @@ def time_dashboard_preferences_update(request):
     profile.time_dashboard_expand_depth = parse_expand_depth(expand_depth_raw)
     profile.time_dashboard_sort_dir = parse_sort_dir(sort_dir_raw)
     profile.time_dashboard_day_cutoff = parse_day_cutoff(day_cutoff_raw)
+    profile.time_dashboard_day_from = day_from
     profile.save(
         update_fields=[
             "time_dashboard_mode",
@@ -331,16 +350,10 @@ def time_dashboard_preferences_update(request):
             "time_dashboard_expand_depth",
             "time_dashboard_sort_dir",
             "time_dashboard_day_cutoff",
+            "time_dashboard_day_from",
         ]
     )
-
-    if next_url and url_has_allowed_host_and_scheme(
-        next_url,
-        allowed_hosts={request.get_host()},
-        require_https=request.is_secure(),
-    ):
-        return redirect(next_url)
-    return redirect("time_settings")
+    return response
 
 
 @require_POST

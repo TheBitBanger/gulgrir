@@ -12,11 +12,12 @@ const pathOf = (group: string) => group.split("/").filter(Boolean);
 /** `groups` says which are open; "" is the items in no group. */
 function stateOf(groups: Record<string, boolean>, items: Item[]): TimersState {
   const tracked = items.map(([group, title, todaySeconds, runningFor], i) => ({
-    item: { id: 100 + i, title, group: pathOf(group), todaySeconds },
+    item: { id: 100 + i, title, group: pathOf(group), todaySeconds, entries: [] },
     runningFor,
   }));
   return {
     now: new Date(NOW).toISOString(),
+    dayFrom: new Date(NOW).toISOString(),
     todaySeconds: items.reduce((sum, [, , seconds]) => sum + seconds, 0),
     running: tracked.flatMap(({ item, runningFor }) =>
       runningFor === undefined

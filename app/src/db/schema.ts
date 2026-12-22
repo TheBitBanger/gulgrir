@@ -1,4 +1,4 @@
-import { pgTable, index, varchar, text, timestamp, foreignKey, unique, check, bigint, integer, date, smallint, time, uniqueIndex, boolean, interval, pgSequence } from "drizzle-orm/pg-core"
+import { pgTable, index, foreignKey, unique, check, bigint, varchar, integer, date, smallint, time, text, timestamp, uniqueIndex, boolean, interval, pgSequence } from "drizzle-orm/pg-core"
 import { sql } from "drizzle-orm"
 
 
@@ -14,15 +14,6 @@ export const trackerFocussprintIdSeq = pgSequence("tracker_focussprint_id_seq", 
 export const trackerSavedfilterIdSeq = pgSequence("tracker_savedfilter_id_seq", {  startWith: "1", increment: "1", minValue: "1", maxValue: "9223372036854775807", cache: "1", cycle: false })
 export const trackerTagIdSeq = pgSequence("tracker_tag_id_seq", {  startWith: "1", increment: "1", minValue: "1", maxValue: "9223372036854775807", cache: "1", cycle: false })
 export const trackerUseritemTagsIdSeq = pgSequence("tracker_useritem_tags_id_seq", {  startWith: "1", increment: "1", minValue: "1", maxValue: "9223372036854775807", cache: "1", cycle: false })
-
-export const djangoSession = pgTable("django_session", {
-	sessionKey: varchar("session_key", { length: 40 }).primaryKey().notNull(),
-	sessionData: text("session_data").notNull(),
-	expireDate: timestamp("expire_date", { withTimezone: true, mode: 'string' }).notNull(),
-}, (table) => [
-	index("django_session_expire_date_a5c62663").using("btree", table.expireDate.asc().nullsLast().op("timestamptz_ops")),
-	index("django_session_session_key_c0390e0f_like").using("btree", table.sessionKey.asc().nullsLast().op("varchar_pattern_ops")),
-]);
 
 export const trackerProfile = pgTable("tracker_profile", {
 	// You can use { mode: "bigint" } if numbers are exceeding js number limitations
@@ -42,6 +33,7 @@ export const trackerProfile = pgTable("tracker_profile", {
 	timeDefaultLayoutId: bigint("time_default_layout_id", { mode: "number" }),
 	focusDefaultOverflowSoftCapMinutes: integer("focus_default_overflow_soft_cap_minutes").notNull(),
 	focusDefaultTargetMinutes: integer("focus_default_target_minutes").notNull(),
+	timeDashboardDayFrom: time("time_dashboard_day_from").default('08:00:00').notNull(),
 }, (table) => [
 	index("tracker_profile_time_default_layout_id_523b3d4a").using("btree", table.timeDefaultLayoutId.asc().nullsLast().op("int8_ops")),
 	foreignKey({
@@ -58,6 +50,15 @@ export const trackerProfile = pgTable("tracker_profile", {
 	check("tracker_profile_focus_default_overflow_soft_cap_minutes_check", sql`focus_default_overflow_soft_cap_minutes >= 0`),
 	check("tracker_profile_focus_default_target_minutes_check", sql`focus_default_target_minutes >= 0`),
 	check("tracker_profile_time_dashboard_expand_depth_check", sql`time_dashboard_expand_depth >= 0`),
+]);
+
+export const djangoSession = pgTable("django_session", {
+	sessionKey: varchar("session_key", { length: 40 }).primaryKey().notNull(),
+	sessionData: text("session_data").notNull(),
+	expireDate: timestamp("expire_date", { withTimezone: true, mode: 'string' }).notNull(),
+}, (table) => [
+	index("django_session_expire_date_a5c62663").using("btree", table.expireDate.asc().nullsLast().op("timestamptz_ops")),
+	index("django_session_session_key_c0390e0f_like").using("btree", table.sessionKey.asc().nullsLast().op("varchar_pattern_ops")),
 ]);
 
 export const trackerItem = pgTable("tracker_item", {

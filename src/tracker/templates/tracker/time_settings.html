@@ -60,6 +60,16 @@
           >
         </div>
         <div>
+          <label class="block text-sm mb-1" for="day-from">Show my day from</label>
+          <input
+            type="time"
+            id="day-from"
+            name="day_from"
+            class="control"
+            value="{{ profile.time_dashboard_day_from|time:'H:i' }}"
+          >
+        </div>
+        <div>
           <label class="block text-sm mb-1">Sort direction</label>
           <select name="sort_dir" class="control">
             <option value="desc" {% if profile and profile.time_dashboard_sort_dir == "desc" %}selected{% endif %}>Desc</option>

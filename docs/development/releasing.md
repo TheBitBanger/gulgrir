@@ -27,15 +27,23 @@ stable is exactly what ran on `dev`. It also fast-forwards `master` to `rN`, so
    passes does it push that same image as `:rN` and `:dev` and tag the commit `rN`. A
    failure pushes nothing and spends no number; one release runs at a time.
 3. Pull `:dev` on the server and use it.
-4. Check where `:latest` is (`git describe --tags origin/master`). If an earlier release
-   has had a few days of daily use without problems, promote it:
+4. Once the [first promotion](#the-first-promotion) has happened, check where `:latest` is
+   (`git describe --tags origin/master`). If an earlier release has had a few days of daily
+   use without problems, promote it:
    `gh workflow run promote-image.yml -f tag=rN`.
 
 Problems are fixed forward in a new release, never by rolling a channel back.
 
-Until the first promotion `:latest` doesn't exist, so `GULGRIR_VERSION` defaults to `dev`,
+## The first promotion
+
+`:latest` tells strangers the app is ready for them. The first release is promoted only once
+the app is TypeScript alone, with Django removed, and fetches metadata for the library.
+
+Until then `:latest` doesn't exist, so `GULGRIR_VERSION` defaults to `dev`,
 in `compose.yml` and the configuration check, and the install guide downloads `compose.yml`
 from `dev`. Right after the first promotion, switch the default to `latest` and the guide to
 `master`.
+
+## Older tags
 
 Tags before `r1` (`v0.1.0` to `v0.3.0`) used an earlier scheme and stay as published.

@@ -167,6 +167,7 @@ with each release, the version and the commit.
 | ----------- | -------------------------- |
 | SYS-10 for tables the new app owns. To settle: its migrations run after Django's and are generated from its own tables only, never from the pulled schema; and deleting a row in Django must not fail on a new table that points to it, since Django cascades deletes in its own code and not in the database. | The first table the new app owns |
 | ACC-3, stronger: the app itself limits how often someone tries to sign in. To settle: it covers Django's `/login/` and `/admin/login/` as well as `/api/session` until Django is removed, and it tells clients apart behind a proxy without trusting an address a client can forge. | Internet-facing installs become supported |
+| SYS-15. To settle: where the backups live, how long they are kept, and whether an update stops when its backup fails. Until then the [backup service](../operations/backups.md) is a separate, optional part. | Backups move into the app |
 
 ## Verification
 

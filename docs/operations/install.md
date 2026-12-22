@@ -46,7 +46,8 @@ A reverse proxy in front is optional and not bundled; see
 
 ## Upgrade
 
-Download `compose.yml` again, from the same place as above, then:
+If you run the backup service, [back up](backups.md#back-up-now) first. Download
+`compose.yml` again, from the same place as above, then:
 
 ```
 docker compose down

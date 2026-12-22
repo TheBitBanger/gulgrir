@@ -37,6 +37,13 @@ service can't write to it. Then `docker compose up -d`.
 docker compose run --rm backup backup
 ```
 
+## How long dumps are kept
+
+After every backup, manual ones included, the service deletes the dumps in `backups/` older
+than `BACKUP_RETENTION_DAYS`, 7 by default, and all but the newest `BACKUP_RETENTION_COUNT`,
+30 by default. It doesn't spare dumps you made by hand. To keep every dump, set both to `0`
+in `.env` and recreate the service with `docker compose up -d`.
+
 ## Restore
 
 Stop the app, and any other service that connects to the database:

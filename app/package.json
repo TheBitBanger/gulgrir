@@ -2,7 +2,7 @@
   "name": "gulgrir-app",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@12.8.1",
+  "packageManager": "pnpm@12.19.0",
   "devEngines": {
     "runtime": {
       "name": "node",

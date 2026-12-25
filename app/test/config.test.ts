@@ -112,6 +112,25 @@ describe("defaults (CFG-V7)", () => {
     expect(djangoEnv.GULGRIR_ADMIN_USER).toBeUndefined();
     expect(djangoEnv.GULGRIR_ADMIN_PASSWORD).toBeUndefined();
   });
+
+  it("names no version when GULGRIR_VERSION is unset", () => {
+    const { ok, report, djangoEnv } = run();
+
+    expect(ok).toBe(true);
+    expect(cell(report, "GULGRIR_VERSION", "DEFAULT")).toBe("(none)");
+    expect(cell(report, "GULGRIR_VERSION", "OVERRIDE")).toBe("");
+    expect(cell(report, "GULGRIR_VERSION", "IN EFFECT")).toBe("");
+    expect(djangoEnv).not.toHaveProperty("GULGRIR_VERSION");
+  });
+
+  it("shows GULGRIR_VERSION as set for a compose file that still reads it", () => {
+    const { ok, report } = run({ GULGRIR_VERSION: "r3" });
+
+    expect(ok).toBe(true);
+    expect(cell(report, "GULGRIR_VERSION", "OVERRIDE")).toBe("r3");
+    expect(cell(report, "GULGRIR_VERSION", "IN EFFECT")).toBe("r3");
+    expect(report.join("\n")).not.toContain("is not a known setting");
+  });
 });
 
 describe("renamed settings (CFG-V3)", () => {

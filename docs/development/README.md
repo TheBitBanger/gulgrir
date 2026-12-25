@@ -7,4 +7,4 @@ How to work on gulgrir.
 - [dependencies.md](dependencies.md) — lockfiles, minimum release age, updates, pinning
 - [code-style.md](code-style.md) — conventions the linters don't enforce
 - [ui.md](ui.md) — how screens are built: components, shadcn/ui, theme, Tailwind
-- [releasing.md](releasing.md) — tags and the images they publish
+- [releasing.md](releasing.md) — release notes, cutting and promoting a release

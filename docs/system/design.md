@@ -8,14 +8,14 @@ Contracts and Verification bind; Structure describes the system as built.
 
 | Serves          | Contract |
 | --------------- | -------- |
-| SYS-12, SYS-14  | The project ships one compose file, `compose.yml` at the repository root, holding the required stack: the app and the database. It is a starting point: an administrator copies or downloads it once and owns it from then on ([0020](decisions/0020-an-install-owns-its-compose-file.md)). The front page, the root `README.md`, links to it beside the command that downloads it. No document holds a copy. The file runs the image tag `GULGRIR_VERSION` names, `latest` by default. The download comes from `master`, or from the `rN` tag of the release the install pins. Until the first promotion the default is `dev` and the download comes from `dev` ([releasing](../development/releasing.md)). |
+| SYS-12, SYS-14  | The project ships one compose file, `compose.yml` at the repository root, holding the required stack: the app and the database. It is a starting point: an administrator copies or downloads it once and owns it from then on ([0020](decisions/0020-an-install-owns-its-compose-file.md)). The front page, the root `README.md`, links to it beside the command that downloads it. No document holds a copy. The file names the exact release it came with. The command downloads it from the newest GitHub Release, so the image it names always exists; the guide also gives the address for a chosen release. |
 | SYS-12          | Every release's smoke test runs `compose.yml` unchanged, in an empty directory with an install's `.env`, against the image being released. The dev stack runs it too, with `compose.dev.yml` on top. |
-| SYS-13, SYS-14  | A default install sets only the required secrets in `.env` and edits nothing else; every other setting, including `GULGRIR_VERSION` to pin a release and `GULGRIR_PORT`, has a default. Beyond that, an administrator edits their compose file, or moves the services into a stack of their own. The [guide](../operations/install.md) lists what the app needs from any stack: `.env` passed to its container, a way to reach the container's port 8765, and a supported database that the `GULGRIR_DB_*` settings lead to. |
+| SYS-13, SYS-14  | A default install sets only the required secrets in `.env` and edits nothing else; every other setting, such as `GULGRIR_PORT`, has a default. Beyond that, an administrator edits their compose file, or moves the services into a stack of their own. The [guide](../operations/install.md) lists what the app needs from any stack: `.env` passed to its container, a way to reach the container's port 8765, and a supported database that the `GULGRIR_DB_*` settings lead to. |
 | SYS-14          | An optional part is a service of its own, and turning it on changes none of the required ones. [Backups](../operations/backups.md) gives the backup service as one to add to the compose file. |
 | SYS-22          | Gulgrir supports PostgreSQL 16 and newer, and the administrator chooses. The guide names the lowest version supported and the newest one gulgrir has been checked on, today 19. |
 | SYS-4, SYS-22   | The guide says that another major version can't read the existing data, and gives the steps to move to one: dump with the old version, start the new one on a new volume, restore. It gives the volume path PostgreSQL 18 and newer use, which differs from the one in `compose.yml`. One move goes straight to the version the administrator wants, however many it skips, because a newer version loads any older one's dump. The old volume is left untouched, so going back is possible. |
 | SYS-9, SYS-22   | [Backups](../operations/backups.md) gives a dump and a restore that use the database container's own tools, so they work on every supported version. It says that the backup service works only up to PostgreSQL 16. |
-| SYS-22          | A release drops a supported version only if the guide of the release before it already said so, and is marked as a breaking change. |
+| SYS-22          | A release drops a supported version only if the notes of the release before it already said so, and is marked as a breaking change. |
 | SYS-10, SYS-13  | `compose.yml` keeps the project name `gulgrir` and the database volume `pgdata`, so an install that takes a fresh copy by choice keeps its database. |
 | SYS-4           | A published image's labels say what Gulgrir is, where its repository is, as an `https://` address that opens in a browser, and which release and commit it was built from. Someone who has only the image can so find the documentation that matches it: the release is also the repository's tag. |
 | SYS-16          | The published image holds its base system, Python, Node, the packages each app needs while it runs, the built screens and both apps' code. It holds no compiler, no download tool, no cache, and no package manager beyond those the base brings. |
@@ -24,7 +24,7 @@ Contracts and Verification bind; Structure describes the system as built.
 
 | Serves         | Contract |
 | -------------- | -------- |
-| SYS-4, SYS-11, SYS-13 | An install upgrades by running the new release's image; its compose file and `.env` stay as they are. A release that needs a change to them is marked as a breaking change and adds a step to the guide's Upgrade section, naming the lines to change. The guide never asks an install to take `compose.yml` again. The image brings its own entrypoint, which starts both apps whatever command it is handed. |
+| SYS-4, SYS-11, SYS-13 | An install upgrades by naming the new release in its compose file's image line, by hand or through an update tool, and pulling it; everything else in the file and `.env` stays as it is. A release that needs another change is a breaking change, and its notes give the steps, naming the lines to change. The guide's Upgrade section says to read the notes of every release passed over, and repeats none of them. The guide never asks an install to take `compose.yml` again. The image brings its own entrypoint, which starts both apps whatever command it is handed. |
 | SYS-4, SYS-11  | A compose file that still sets the old `entrypoint` and `command` gets the image's defaults anyway, and the start-up log says those lines are deprecated and can be removed. This compatibility is removed in the first release after 2027-10-10. |
 | SYS-4, SYS-11  | The app answers on the host port the compose file maps to the container, 8765 by default. |
 | SYS-10         | Starting a release on a database last used by the previous release keeps every row of every existing table, and the old screens show it as before. |
@@ -32,6 +32,17 @@ Contracts and Verification bind; Structure describes the system as built.
 | SYS-4          | Everything both apps write to standard output and standard error appears in the container log, Django's as before. |
 | SYS-4          | Django's own log reaches the container log whether `GULGRIR_DEBUG` is true or false, each event once: a page that fails with a 500, with its traceback; and a request Django refuses, with the reason, such as a host missing from `GULGRIR_ALLOWED_HOSTS` or an origin missing from `GULGRIR_CSRF_TRUSTED_ORIGINS`. |
 | SYS-11         | With `GULGRIR_DEBUG` true, each app restarts itself when its source files change, and, in the dev image, an edited screen of the new app changes in the open page without a reload; otherwise nothing watches its files. |
+
+### Releases
+
+| Serves         | Contract |
+| -------------- | -------- |
+| SYS-23         | Releases are numbered `v4`, `v5` and so on, continuing from `r3` ([0021](decisions/0021-a-release-is-a-version-tools-can-follow.md)). Release `vN` is the image tag `vN`, the git tag `vN` and the GitHub Release `vN`, all from one commit. Once published, none of them moves. |
+| SYS-23         | A tool that watches the images in a compose file, such as Dependabot, finds a new release from its image tag, and its notes from the image's source label and the GitHub Release. The guide says so, and says that GitHub can send a notification for each release to someone who uses no such tool. |
+| SYS-13, SYS-23 | A release's notes are its section in the root `CHANGELOG.md`, written for whoever runs or uses gulgrir. They say what changed, and under "What you must do" either the steps or that there are none. A breaking change is marked there. A change that such a person would notice adds its line under `Unreleased` in the same commit. |
+| SYS-12, SYS-23 | A release starts from a commit on `dev` that names `vN` in `compose.yml` and turns `Unreleased` into `vN`. The publish workflow releases what that commit names. It refuses, before building anything, a branch other than `dev`, a commit the check workflow didn't pass, a `vN` that isn't the next number, and a `vN` without notes; it reports every reason it finds at once. |
+| SYS-12, SYS-23 | The workflow smoke-tests the image before it pushes anything. It then pushes the image as `vN` and `dev`, and last creates the GitHub Release, which creates the git tag, with the notes and that commit's `compose.yml`. When a step fails, no release exists, and running the workflow again releases the same number. |
+| SYS-11         | A compose file that names its image through `GULGRIR_VERSION` keeps working: `dev` always points to the newest release, and `r1` to `r3` stay published. |
 
 ### Routing
 
@@ -160,12 +171,11 @@ Both sit at the root so Compose finds `compose.yml` and `.env` with no flags, an
 overlay's paths, which Compose resolves from the first file's directory, read from the root.
 Neither names its containers, so the smoke test can run `compose.yml` beside the dev stack;
 `docker ps` tells them apart by image, `gulgrir:dev` for a local build. The
-smoke test copies it into a temporary directory, as an install downloads it. It builds the
-image under `compose.yml`'s image name with a local-only tag and pins that tag with
-`GULGRIR_VERSION`, as an install pins a release, so `compose.yml`'s image line is exercised
-too. In the publish workflow it pins the image the workflow just built, under its release
-tag, before anything is pushed. Its only override shortens the image's health-check interval, which `compose.yml`
-doesn't set. It runs under its own project name, so it never touches the dev stack's volume.
+smoke test copies it into a temporary directory, as an install downloads it. Its
+override names the image under test and shortens that image's health-check interval, and
+changes nothing else. The image is a local build, or in the publish workflow the one just
+built, before anything is pushed. The version in `compose.yml`'s image line needs no test: the
+workflow reads the number it publishes from that line. It runs under its own project name, so it never touches the dev stack's volume.
 
 `compose.yml` is likely to gain optional services of gulgrir's own. Each would ship in the file
 turned off, for the administrator to turn on. None exists yet and Compose has what that takes,
@@ -180,6 +190,16 @@ indexes. It leaves the minor version open: minor versions read each other's data
 Every change is checked on the lowest supported version, the one `compose.yml` names, because
 code that needs a newer one fails there. A newer version is checked once, before the guide
 names it: PostgreSQL rarely removes what plain queries use.
+
+### Release script
+
+`scripts/release.sh` reads the version from `compose.yml`, checks it and its notes, and prints
+the notes. The publish workflow runs it, and so does whoever prepares a release, so a mistake
+shows before the push. It needs only the repository and its tags. What the workflow alone can
+know, the branch and the check run, stays in the workflow.
+
+Releases are likely to gain a second channel for promoted ones. That changes the flags the
+workflow gives the GitHub Release and the tags promotion sets, so no seam is needed.
 
 ### Image
 
@@ -225,8 +245,8 @@ with each release, the version and the commit.
 | SYS-17. To settle: how a release reuses the parts that didn't change without also keeping old security holes, since rebuilding everything is what picks up fixes today. | The smaller download still feels slow, or releases become frequent |
 | SYS-22, stronger: the start-up log names an unsupported database version, and one about to be dropped. | A supported version is about to be dropped, or someone runs an unsupported one |
 | SYS-25. A new major version refuses to start on the old one's data, so the app can't reach that data to convert it. The likely way is the app's own backups: it dumps the data before the move, and restores it when it starts on an empty database. To settle: how it tells a move from a fresh install or a wrong volume, so an old backup is never restored unasked. No version needs storing, since a dump names the one it came from. Until then the guide gives the steps. | Backups move into the app (SYS-15) |
-| SYS-23, and hearing of a dropped version through it (SYS-22). | The next increment |
-| SYS-24 | The increment after that |
+| SYS-23, stronger: an update tool proposes only promoted releases. To settle: Dependabot leaves out releases newer than `latest` only when the image `latest` points to also has a plain-number tag, such as `5`; and the download follows GitHub's newest release unless newer ones are marked as pre-releases. | The first promotion |
+| SYS-24 | The next increment |
 | SYS-18, stronger: no known hole in the base image either, meaning Debian, Python, Node and pip. | Updates of the base images are tracked |
 | SYS-18, stronger: the new app's shipped packages fail on lower severities too. To settle: the libraries bundled into the screens are listed as development packages, beside tools that never ship. | A lower finding turns out to matter in a shipped package |
 | SYS-19, stronger: the maintainer hears about a hole on days when nobody pushes. | A hole sits unnoticed through a quiet spell |
@@ -276,3 +296,8 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | SYS-V34 | SYS-11, SYS-13 | demonstration | Once, under a throwaway project name: start `r3` from `r3`'s `compose.yml`, edited as an owner would: an exact, older PostgreSQL 16 image, another host port written into the file, and the backup service added. Add an item. Follow the guide's Upgrade section to the image built from this change, then move the database to `postgres:16-trixie`. After each step the app is healthy, the item is there, a backup run writes a dump, and the compose file differs only by the owner's edits. |
 | SYS-V35 | SYS-12, SYS-22 | test          | `make check` runs both apps' tests, and the smoke test starts the release, on the database image `compose.yml` names, the lowest supported version. |
 | SYS-V37 | SYS-4, SYS-9, SYS-22 | demonstration | Once for each major version, before the guide names it as checked. Both apps' tests pass against it. Then, under a throwaway project name with a copy of real data, follow the guide's steps straight from the lowest supported version to it; now 16 to 17, 16 to 18 and 16 to 19. After each move the release image is healthy, the row counts are the same, and a dump made and restored with the commands in [backups](../operations/backups.md) keeps them. |
+| SYS-V38 | SYS-12, SYS-22, SYS-23 | demonstration | Once, on a copy of the repository: `scripts/release.sh` prints exactly the notes of the version `compose.yml` names. It refuses a version that skips a number, one already released, one in the old form `rN`, one with no section in `CHANGELOG.md` and one whose section is empty. With two of these wrong it names both. |
+| SYS-V39 | SYS-12, SYS-23 | inspection    | The publish workflow takes the version and notes only from `scripts/release.sh`, refuses before it builds, pushes nothing before the smoke test passes, and creates the GitHub Release last, with `compose.yml` attached. The promotion workflow accepts `vN`. `compose.yml` names a release without a variable. |
+| SYS-V40 | SYS-4, SYS-11, SYS-12, SYS-23 | demonstration | Once, right after the first release named this way: the front page's command downloads a `compose.yml` that is the one in the release's commit; it starts, and the running image's version label is that release. The image tags `vN` and `dev` have the same digest. The GitHub Release shows the notes. |
+| SYS-V41 | SYS-23         | demonstration | Once, after that release: run Dependabot's own command-line tool on a compose file that names the release before it, `v3` for the first one. It proposes the new release, and the proposal holds its notes. |
+| SYS-V42 | SYS-13, SYS-23 | inspection    | [Install](../operations/install.md) says how to hear about releases with and without an update tool, and its Upgrade section starts with the notes and the image line. [Releasing](../development/releasing.md) says when a change adds a line to `CHANGELOG.md`. The section being released answers "What you must do". |

@@ -1,17 +1,14 @@
 #!/usr/bin/env bash
 # Image smoke test: builds the release image, starts it through compose.yml on a fresh
 # database, and checks it the way an install would see it. Runs on the host. With
-# SMOKE_IMAGE=ghcr.io/thebitbanger/gulgrir:<tag>, tests that image instead and keeps it.
+# SMOKE_IMAGE=<image>, tests that image instead and keeps it.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 name=gulgrir-smoke-$$
-# Built under compose.yml's own image name with a local-only tag, so pinning that tag in .env
-# makes compose.yml's image line resolve to it.
-repo=ghcr.io/thebitbanger/gulgrir
-image=${SMOKE_IMAGE:-$repo:$name}
-if [ -n "${SMOKE_IMAGE:-}" ] && { [[ $image != "$repo":* ]] || ! docker image inspect "$image" >/dev/null 2>&1; }; then
-  echo "SMOKE_IMAGE must name an image on this host as $repo:<tag>; got: $image" >&2
+image=${SMOKE_IMAGE:-gulgrir:$name}
+if [ -n "${SMOKE_IMAGE:-}" ] && ! docker image inspect "$image" >/dev/null 2>&1; then
+  echo "SMOKE_IMAGE must name an image on this host; got: $image" >&2
   exit 1
 fi
 port=${SMOKE_PORT:-18765}
@@ -52,21 +49,20 @@ within() {
 [ -n "${SMOKE_IMAGE:-}" ] || docker build -q -f docker/app/Dockerfile --target runtime -t "$image" . >/dev/null
 
 # As an install: compose.yml unchanged in an empty directory, beside a .env holding only
-# secrets, the first superuser, the port, a pinned version (SYS-V15) and an allowed host no
-# check uses (SYS-V2). The override only shortens the image's health-check interval, which
-# compose.yml doesn't set.
+# secrets, the first superuser, the port and an allowed host no check uses (SYS-V2). The
+# override only names the image under test and shortens its health-check interval (SYS-V15).
 cat >"$dir/.env" <<EOF
 GULGRIR_SECRET_KEY=$(head -c 48 /dev/urandom | base64 | tr -d '\n/+=')
 GULGRIR_DB_PASSWORD=smoke
 GULGRIR_ADMIN_USER=smoke
 GULGRIR_ADMIN_PASSWORD=smoke-password
 GULGRIR_PORT=$port
-GULGRIR_VERSION=${image#"$repo":}
 GULGRIR_ALLOWED_HOSTS=unused.example
 EOF
 cat >"$dir/compose.override.yml" <<EOF
 services:
   app:
+    image: $image
     healthcheck:
       interval: 1s
       start_period: 0s

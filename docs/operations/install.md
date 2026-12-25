@@ -8,16 +8,16 @@ In an empty directory, copy or download [`compose.yml`](../../compose.yml), the 
 stack of app and database:
 
 ```
-curl -fsSLO https://raw.githubusercontent.com/TheBitBanger/gulgrir/dev/compose.yml
+curl -fsSLO https://github.com/TheBitBanger/gulgrir/releases/latest/download/compose.yml
 ```
 
 The file is yours from then on, and an upgrade never replaces it. Edit it, add to it, such as
 the optional [backup service](backups.md#back-up-on-a-schedule), or move its services into a
 [stack of your own](#a-stack-of-your-own).
 
-It runs the image `GULGRIR_VERSION` names, `dev` until the first release is promoted. To pin
-a release `rN`, download from `rN` instead of `dev` and set `GULGRIR_VERSION=rN` in `.env`;
-[releasing](../development/releasing.md) says what each tag means.
+The command takes the file from the newest release, and the file names that release in the
+app's image line. For another release from `v4` on, put its version in the address:
+`https://github.com/TheBitBanger/gulgrir/releases/download/v4/compose.yml`.
 
 ## .env
 
@@ -55,22 +55,41 @@ The app runs in any stack that gives it:
 
 ## Upgrade
 
-[Back up](backups.md) first. If you pinned a release, set `GULGRIR_VERSION` to the new one.
-Then:
+1. Read the [notes](../../CHANGELOG.md) of every release after yours, up to the one you want.
+   Each has a "What you must do" part.
+2. [Back up](backups.md).
+3. In your compose file, change the version in the app's image line. For `v4`:
 
-```
-docker compose down
-docker compose pull
-docker compose up -d
-```
+   ```yaml
+       image: ghcr.io/thebitbanger/gulgrir:v4
+   ```
 
-Migrations run on start. Your compose file and `.env` stay as they are; the start-up log
-lists any old setting name to rename. A release that needs a change to either is marked as a
-breaking change, and the lines to change are added here:
+   If the line has `GULGRIR_VERSION` in it, your file is from before `v4`. Write the version
+   there instead, so an update tool can [tell you about releases](#hear-about-releases). If
+   you leave the line, it still works: change `GULGRIR_VERSION` in `.env` if you set it
+   there, and otherwise it runs the newest release.
+4. Pull and restart:
 
-- **First release after 2027-10-10**: it stops accepting the `entrypoint:` and `command:`
-  lines that this guide's first compose file set for the app. If yours has them, delete
-  them; you can do it today.
+   ```
+   docker compose down
+   docker compose pull
+   docker compose up -d
+   ```
+
+Migrations run on start. Everything else in your compose file and `.env` stays as it is,
+unless the notes say otherwise. The start-up log lists any old setting name to rename.
+
+If your compose file sets `entrypoint:` or `command:` for the app, as this guide's first one
+did, delete those lines. The first release after 2027-10-10 stops accepting them.
+
+### Hear about releases
+
+- **With an update tool.** A tool that watches the images in your compose file, such as
+  Dependabot, proposes each new release and shows its notes. The image line must name a
+  version, like `v4`. A tag such as `dev`, or a variable, gives the tool nothing to compare.
+- **Without one.** GitHub can notify you, with a free account. On
+  [gulgrir's page](https://github.com/TheBitBanger/gulgrir), choose Watch, then Custom, then
+  Releases.
 
 ## PostgreSQL versions
 

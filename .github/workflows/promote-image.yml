@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release to promote (e.g., r3)"
+        description: "Release to promote (e.g., v4)"
         required: true
 
 permissions:
@@ -25,8 +25,8 @@ jobs:
         env:
           TAG: ${{ inputs.tag }}
         run: |
-          if [[ ! "${TAG}" =~ ^r[1-9][0-9]*$ ]]; then
-            echo "Unsupported tag format: ${TAG}. Releases are tagged rN (r1, r2, ...)."
+          if [[ ! "${TAG}" =~ ^v[1-9][0-9]*$ ]]; then
+            echo "Unsupported tag format: ${TAG}. Releases are tagged vN (v4, v5, ...)."
             exit 1
           fi
           git fetch --tags origin

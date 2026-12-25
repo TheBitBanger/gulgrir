@@ -1,7 +1,7 @@
 name: gulgrir
 services:
   app:
-    image: ghcr.io/thebitbanger/gulgrir:${GULGRIR_VERSION:-dev}
+    image: ghcr.io/thebitbanger/gulgrir:r3
     restart: unless-stopped
     env_file: .env
     ports:

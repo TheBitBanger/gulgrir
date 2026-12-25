@@ -12,7 +12,7 @@ screen, on the same database
 
 ```
 mkdir gulgrir && cd gulgrir
-curl -fsSLO https://raw.githubusercontent.com/TheBitBanger/gulgrir/dev/compose.yml
+curl -fsSLO https://github.com/TheBitBanger/gulgrir/releases/latest/download/compose.yml
 # write .env as in docs/operations/install.md
 docker compose up -d
 ```
@@ -24,6 +24,7 @@ instead of downloading it. Either way the file is yours to edit.
 
 - [docs/](docs/README.md) — what the system must do, how to work on it, how to run it
 - [docs/operations/install.md](docs/operations/install.md) — the full install guide
+- [CHANGELOG.md](CHANGELOG.md) — what each release changes, and what you must do
 - [docs/development/](docs/development/README.md) — working on the code
 
 | Directory  | Holds                                          |
@@ -31,5 +32,5 @@ instead of downloading it. Either way the file is yours to edit.
 | `app/`     | the TypeScript app that is replacing Django    |
 | `src/`     | the Django project (`gulgrir`) and app (`tracker`) |
 | `docker/`  | the image's Dockerfile and entrypoint          |
-| `scripts/` | build helpers                                  |
+| `scripts/` | build, check and release helpers               |
 | `docs/`    | all documentation                              |

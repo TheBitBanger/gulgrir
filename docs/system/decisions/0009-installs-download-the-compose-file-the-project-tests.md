@@ -1,6 +1,6 @@
 # 0009. Installs download the compose file the project runs and tests
 
-- Status: accepted; never editing the file, and replacing it on upgrade, superseded by [0020](0020-an-install-owns-its-compose-file.md)
+- Status: accepted; never editing the file, and replacing it on upgrade, superseded by [0020](0020-an-install-owns-its-compose-file.md); choosing the image through `GULGRIR_VERSION`, and downloading the file from a branch, superseded by [0021](0021-a-release-is-a-version-tools-can-follow.md)
 - Date: 2026-10-26
 
 ## Context

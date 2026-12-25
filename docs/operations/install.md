@@ -87,6 +87,17 @@ did, delete those lines. The first release after 2027-10-10 stops accepting them
 - **With an update tool.** A tool that watches the images in your compose file, such as
   Dependabot, proposes each new release and shows its notes. The image line must name a
   version, like `v4`. A tag such as `dev`, or a variable, gives the tool nothing to compare.
+
+  It also proposes new major versions of PostgreSQL. Don't accept one by itself: the database
+  can't start on it until you [move your data](#move-to-another-major-version). To stop these
+  proposals in Dependabot, add this to the entry in your `dependabot.yml`:
+
+  ```yaml
+      ignore:
+        - dependency-name: postgres
+          update-types: ["version-update:semver-major"]
+  ```
+
 - **Without one.** GitHub can notify you, with a free account. On
   [gulgrir's page](https://github.com/TheBitBanger/gulgrir), choose Watch, then Custom, then
   Releases.

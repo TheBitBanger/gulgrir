@@ -3,7 +3,7 @@
 What each release changes for people who run or use gulgrir, and what they must do to upgrade.
 Releases before `v4` have no notes.
 
-## Unreleased
+## v4
 
 - Releases now have a version that update tools understand, and notes like these. A tool such as Dependabot can [tell you when a new one is out](https://github.com/TheBitBanger/gulgrir/blob/dev/docs/operations/install.md#hear-about-releases).
 - New compose files name the exact release they run, so an [upgrade](https://github.com/TheBitBanger/gulgrir/blob/dev/docs/operations/install.md#upgrade) starts by changing the version there.

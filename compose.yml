@@ -1,7 +1,7 @@
 name: gulgrir
 services:
   app:
-    image: ghcr.io/thebitbanger/gulgrir:r3
+    image: ghcr.io/thebitbanger/gulgrir:v4
     restart: unless-stopped
     env_file: .env
     ports:

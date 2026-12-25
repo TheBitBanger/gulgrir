@@ -41,9 +41,9 @@ Problems are fixed forward in a new release, never by rolling a channel back.
 the app is TypeScript alone, with Django removed, and fetches metadata for the library.
 
 Until then `:latest` doesn't exist, so `GULGRIR_VERSION` defaults to `dev`,
-in `compose.yml` and the configuration check, and the install guide downloads `compose.yml`
-from `dev`. Right after the first promotion, switch the default to `latest` and the guide to
-`master`.
+in `compose.yml` and the configuration check, and the front page and the install guide
+download `compose.yml` from `dev`. Right after the first promotion, switch the default to
+`latest` and both downloads to `master`.
 
 ## Older tags
 

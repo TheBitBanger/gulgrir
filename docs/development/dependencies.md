@@ -56,7 +56,13 @@ Remove the exemption when the fix is out.
 | New app and Python packages  | lockfile  | Exact versions, updated only through Dependabot or by hand. |
 | GitHub Actions               | commit SHA, with the version in a comment | A tag can be moved to other code, and the publish workflow holds the token that pushes images. |
 | Tools the Dockerfile downloads | version and SHA-256 checksum | Same risk as a moved tag. |
-| Base images and `postgres`   | tag       | Rebuilds and `docker compose pull` pick up security fixes with no work. |
+| Base images                  | tag       | Rebuilds pick up security fixes with no work. |
+| `postgres` in `compose.yml`  | major version and Debian release, as in `16-trixie` | `docker compose pull` picks up security fixes with no work. Another major version can't read the data, and another Debian release can break its indexes ([design](../system/design.md#compose-files)). |
+
+`compose.yml` names the lowest PostgreSQL version gulgrir supports, so `make check` runs on
+that one. When a new major version comes out, check it once as SYS-V37 in the
+[system design](../system/design.md#verification) says, then name it as the newest checked in
+[install](../operations/install.md#postgresql-versions).
 
 ## Django stack
 

@@ -8,11 +8,15 @@ Contracts and Verification bind; Structure describes the system as built.
 
 | Serves          | Contract |
 | --------------- | -------- |
-| SYS-12, SYS-14  | The project ships one compose file, `compose.yml` at the repository root, holding the required stack: the app and the database ([0009](decisions/0009-installs-download-the-compose-file-the-project-tests.md)). It runs the image tag `GULGRIR_VERSION` names, `latest` by default. An install downloads it from `master`, or from the `rN` tag of the release it pins. Until the first promotion the default is `dev` and installs download it from `dev` ([releasing](../development/releasing.md)). The install guide links to it and holds no copy. |
+| SYS-12, SYS-14  | The project ships one compose file, `compose.yml` at the repository root, holding the required stack: the app and the database. It is a starting point: an administrator copies or downloads it once and owns it from then on ([0020](decisions/0020-an-install-owns-its-compose-file.md)). The front page, the root `README.md`, links to it beside the command that downloads it. No document holds a copy. The file runs the image tag `GULGRIR_VERSION` names, `latest` by default. The download comes from `master`, or from the `rN` tag of the release the install pins. Until the first promotion the default is `dev` and the download comes from `dev` ([releasing](../development/releasing.md)). |
 | SYS-12          | Every release's smoke test runs `compose.yml` unchanged, in an empty directory with an install's `.env`, against the image being released. The dev stack runs it too, with `compose.dev.yml` on top. |
-| SYS-13, SYS-14  | Everything an install chooses lives outside `compose.yml`. A default install sets only the required secrets in `.env`; every other setting, including `GULGRIR_VERSION` to pin a release and `GULGRIR_PORT`, has a default and is set there only to change it. Anything a setting cannot express, such as the optional backup service, goes in the administrator's own `compose.override.yml`, which Compose loads on its own. The guide never asks them to edit `compose.yml`; [backups](../operations/backups.md) gives the backup service as an override. |
-| SYS-10, SYS-13  | `compose.yml` keeps the project name `gulgrir` and the database volume `pgdata`, so an install that switches to it from the guide's old copy keeps its database. |
-| SYS-13          | An install that copied its compose file from the guide switches once, following [install](../operations/install.md): it moves its own changes, and the backup service if it runs one, into `compose.override.yml`, downloads `compose.yml`, gives `backups/` to `BACKUP_UID` if root owns it (the old copy ran the backup service as root; the override runs it as that user), and recreates the stack. |
+| SYS-13, SYS-14  | A default install sets only the required secrets in `.env` and edits nothing else; every other setting, including `GULGRIR_VERSION` to pin a release and `GULGRIR_PORT`, has a default. Beyond that, an administrator edits their compose file, or moves the services into a stack of their own. The [guide](../operations/install.md) lists what the app needs from any stack: `.env` passed to its container, a way to reach the container's port 8765, and a supported database that the `GULGRIR_DB_*` settings lead to. |
+| SYS-14          | An optional part is a service of its own, and turning it on changes none of the required ones. [Backups](../operations/backups.md) gives the backup service as one to add to the compose file. |
+| SYS-22          | Gulgrir supports PostgreSQL 16 and newer, and the administrator chooses. The guide names the lowest version supported and the newest one gulgrir has been checked on, today 19. |
+| SYS-4, SYS-22   | The guide says that another major version can't read the existing data, and gives the steps to move to one: dump with the old version, start the new one on a new volume, restore. It gives the volume path PostgreSQL 18 and newer use, which differs from the one in `compose.yml`. One move goes straight to the version the administrator wants, however many it skips, because a newer version loads any older one's dump. The old volume is left untouched, so going back is possible. |
+| SYS-9, SYS-22   | [Backups](../operations/backups.md) gives a dump and a restore that use the database container's own tools, so they work on every supported version. It says that the backup service works only up to PostgreSQL 16. |
+| SYS-22          | A release drops a supported version only if the guide of the release before it already said so, and is marked as a breaking change. |
+| SYS-10, SYS-13  | `compose.yml` keeps the project name `gulgrir` and the database volume `pgdata`, so an install that takes a fresh copy by choice keeps its database. |
 | SYS-4           | A published image's labels say what Gulgrir is, where its repository is, as an `https://` address that opens in a browser, and which release and commit it was built from. Someone who has only the image can so find the documentation that matches it: the release is also the repository's tag. |
 | SYS-16          | The published image holds its base system, Python, Node, the packages each app needs while it runs, the built screens and both apps' code. It holds no compiler, no download tool, no cache, and no package manager beyond those the base brings. |
 
@@ -20,7 +24,7 @@ Contracts and Verification bind; Structure describes the system as built.
 
 | Serves         | Contract |
 | -------------- | -------- |
-| SYS-4, SYS-11, SYS-13 | An install upgrades by replacing `compose.yml` with the new release's and pulling its image; `.env` and `compose.override.yml` stay unchanged. A release whose compose change needs more than that is marked as a breaking change and adds a step to the guide's Upgrade section. The image brings its own entrypoint, which starts both apps whatever command it is handed. |
+| SYS-4, SYS-11, SYS-13 | An install upgrades by running the new release's image; its compose file and `.env` stay as they are. A release that needs a change to them is marked as a breaking change and adds a step to the guide's Upgrade section, naming the lines to change. The guide never asks an install to take `compose.yml` again. The image brings its own entrypoint, which starts both apps whatever command it is handed. |
 | SYS-4, SYS-11  | A compose file that still sets the old `entrypoint` and `command` gets the image's defaults anyway, and the start-up log says those lines are deprecated and can be removed. This compatibility is removed in the first release after 2027-10-10. |
 | SYS-4, SYS-11  | The app answers on the host port the compose file maps to the container, 8765 by default. |
 | SYS-10         | Starting a release on a database last used by the previous release keeps every row of every existing table, and the old screens show it as before. |
@@ -75,7 +79,7 @@ Contracts and Verification bind; Structure describes the system as built.
 
 ## Structure
 
-Gulgrir is a Django 5.2 project on PostgreSQL 16, being replaced screen by screen with a
+Gulgrir is a Django 5.2 project on PostgreSQL, being replaced screen by screen with a
 TypeScript app on Node 26 ([0003](decisions/0003-strangler-migration-on-shared-database.md)).
 Both run in one container image. Stack choices are in [decisions/](decisions/README.md).
 
@@ -149,7 +153,7 @@ answering 502 and the health check turns unhealthy, so the failure stays visible
 
 | File              | Holds                                                                         | Used by              |
 | ----------------- | ----------------------------------------------------------------------------- | -------------------- |
-| `compose.yml`     | app and database                                                              | installs, dev, smoke |
+| `compose.yml`     | app and database                                                              | dev, smoke, and installs as their starting point |
 | `compose.dev.yml` | builds the `qa` image, mounts the repository, sets `GULGRIR_DEBUG`           | dev                  |
 
 Both sit at the root so Compose finds `compose.yml` and `.env` with no flags, and so the dev
@@ -163,8 +167,19 @@ too. In the publish workflow it pins the image the workflow just built, under it
 tag, before anything is pushed. Its only override shortens the image's health-check interval, which `compose.yml`
 doesn't set. It runs under its own project name, so it never touches the dev stack's volume.
 
-Optional parts are the administrator's override, documented in the guide; `compose.yml`
-stays the required stack. None ships yet, so no seam is needed.
+`compose.yml` is likely to gain optional services of gulgrir's own. Each would ship in the file
+turned off, for the administrator to turn on. None exists yet and Compose has what that takes,
+so no seam is needed. The backup service isn't one: it is a separate project, documented in
+its guide.
+
+`postgres:16-trixie` names the major version, because another one can't read the data, and
+the Debian release, because another one can sort text differently and so break existing
+indexes. It leaves the minor version open: minor versions read each other's data, and
+`docker compose pull` then brings their fixes.
+
+Every change is checked on the lowest supported version, the one `compose.yml` names, because
+code that needs a newer one fails there. A newer version is checked once, before the guide
+names it: PostgreSQL rarely removes what plain queries use.
 
 ### Image
 
@@ -205,9 +220,13 @@ with each release, the version and the commit.
 | ----------- | -------------------------- |
 | SYS-10 for tables the new app owns. To settle: its migrations run after Django's and are generated from its own tables only, never from the pulled schema; and deleting a row in Django must not fail on a new table that points to it, since Django cascades deletes in its own code and not in the database. | The first table the new app owns |
 | ACC-3, stronger: the app itself limits how often someone tries to sign in. To settle: it covers Django's `/login/` and `/admin/login/` as well as `/api/session` until Django is removed, and it tells clients apart behind a proxy without trusting an address a client can forge. | Internet-facing installs become supported |
-| SYS-15. To settle: where the backups live, how long they are kept, and whether an update stops when its backup fails. Until then the [backup service](../operations/backups.md) is a separate, optional part. | Backups move into the app |
+| SYS-15. To settle: where the backups live, how long they are kept, how the app dumps every supported PostgreSQL version, since `pg_dump` refuses a newer server than itself, and whether an update stops when its backup fails. Until then the [backup service](../operations/backups.md) is a separate, optional part. | Backups move into the app |
 | SYS-16, stronger: the image also drops the unused parts of its base, such as pip. | A security report names one of them, or Django is removed |
 | SYS-17. To settle: how a release reuses the parts that didn't change without also keeping old security holes, since rebuilding everything is what picks up fixes today. | The smaller download still feels slow, or releases become frequent |
+| SYS-22, stronger: the start-up log names an unsupported database version, and one about to be dropped. | A supported version is about to be dropped, or someone runs an unsupported one |
+| SYS-25. A new major version refuses to start on the old one's data, so the app can't reach that data to convert it. The likely way is the app's own backups: it dumps the data before the move, and restores it when it starts on an empty database. To settle: how it tells a move from a fresh install or a wrong volume, so an old backup is never restored unasked. No version needs storing, since a dump names the one it came from. Until then the guide gives the steps. | Backups move into the app (SYS-15) |
+| SYS-23, and hearing of a dropped version through it (SYS-22). | The next increment |
+| SYS-24 | The increment after that |
 | SYS-18, stronger: no known hole in the base image either, meaning Debian, Python, Node and pip. | Updates of the base images are tracked |
 | SYS-18, stronger: the new app's shipped packages fail on lower severities too. To settle: the libraries bundled into the screens are listed as development packages, beside tools that never ship. | A lower finding turns out to matter in a shipped package |
 | SYS-19, stronger: the maintainer hears about a hole on days when nobody pushes. | A hole sits unnoticed through a quiet spell |
@@ -237,8 +256,7 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | SYS-V13 | SYS-11         | inspection    | Every path the new app serves has a screen covering everything its Django screen did. |
 | SYS-V14 | SYS-10         | inspection    | The new app ships no migrations, its schema file is the unedited output of `drizzle-kit pull`, and its queries write only what the data-ownership contract names. Once it gets a table, this becomes a test. |
 | SYS-V15 | SYS-12         | test          | smoke: every smoke check starts the release image through `compose.yml`, copied unchanged into an empty directory beside an install's `.env`; a release that `compose.yml` no longer starts fails before publishing. |
-| SYS-V16 | SYS-10, SYS-12, SYS-13, SYS-14 | inspection | `compose.yml` holds only the app and database and no container names; its project name and volume key give `gulgrir_pgdata`, the volume the guide's old copy created; every `GULGRIR_*` variable it reads is in the configuration check's list; [install](../operations/install.md) links to it, holds no copy, and never asks to edit it; [backups](../operations/backups.md) gives the backup service as an override. |
-| SYS-V17 | SYS-10, SYS-13 | demonstration | Once, on a dev stack started from the guide's old copy, with data in it and a root-owned `backups/`: follow the guide's switch steps; the old screens show the same data, and `docker compose run --rm backup backup` writes a dump. |
+| SYS-V16 | SYS-10, SYS-12, SYS-14 | inspection | `compose.yml` holds only the app and database and no container names; its project name and volume key give `gulgrir_pgdata`, the volume earlier files created; every `GULGRIR_*` variable it reads is in the configuration check's list; the root `README.md` and [install](../operations/install.md) link to it and no document holds a copy; [backups](../operations/backups.md) gives the backup service as one to add. |
 | SYS-V18 | ACC-3          | test          | `app/test/new-app.test.ts`: "refuses an API request over 64 KB (SYS-V18)": one byte over answers 413 with the contract's body, with and without a declared length, on `/api/session` and on a path with no route; exactly 64 KB is not refused for its size. |
 | SYS-V19 | ACC-3          | inspection    | The reverse proxy instructions in [configuration](../operations/configuration.md#behind-a-reverse-proxy) say the three things the exposure contract names, and the paths they list are all the ones that sign a user in. |
 | SYS-V20 | SYS-4          | test          | smoke: "Django's refusals are in the container log (SYS-V20)": with debug off, a `POST /login/` without a CSRF token answers 403 and the container log gives the reason. The handler that carries it carries errors too. |
@@ -254,3 +272,7 @@ Tests named `smoke` are checks in `scripts/smoke-test-image.sh`, run by
 | SYS-V30 | SYS-3, SYS-21  | test          | `src/tracker/tests/test_templates.py`: "no template loads anything from another site (SYS-V30)". It reads every Django template and names the file and address of any script, style, image, frame or media loaded from another site. Links to follow don't count. |
 | SYS-V31 | SYS-21         | demonstration | Once, on the release image, signed in, with the browser's network log open: load the library, an item, the filters, the time dashboard, each settings page, and the new app's sign-in and timers. Every request goes to the instance. On Django's screens the settings menu opens and closes; a multiple-choice filter opens, and closes on a click outside it; and the time dashboard shows the fields of the period type chosen. |
 | SYS-V32 | SYS-18, SYS-21 | inspection    | Every file in `src/tracker/static/tracker/vendor/` except its README is identical to the one in the package version `package-lock.json` names, and that package is in the root `package.json`'s `dependencies`. |
+| SYS-V33 | SYS-13, SYS-22 | inspection    | [Install](../operations/install.md) says the compose file is the administrator's own, lists what the app needs from any stack, and says what the two database contracts name. Its Upgrade section never asks to take or replace the file. No document says to replace `compose.yml`, never to edit it, or to use a `compose.override.yml`. |
+| SYS-V34 | SYS-11, SYS-13 | demonstration | Once, under a throwaway project name: start `r3` from `r3`'s `compose.yml`, edited as an owner would: an exact, older PostgreSQL 16 image, another host port written into the file, and the backup service added. Add an item. Follow the guide's Upgrade section to the image built from this change, then move the database to `postgres:16-trixie`. After each step the app is healthy, the item is there, a backup run writes a dump, and the compose file differs only by the owner's edits. |
+| SYS-V35 | SYS-12, SYS-22 | test          | `make check` runs both apps' tests, and the smoke test starts the release, on the database image `compose.yml` names, the lowest supported version. |
+| SYS-V37 | SYS-4, SYS-9, SYS-22 | demonstration | Once for each major version, before the guide names it as checked. Both apps' tests pass against it. Then, under a throwaway project name with a copy of real data, follow the guide's steps straight from the lowest supported version to it; now 16 to 17, 16 to 18 and 16 to 19. After each move the release image is healthy, the row counts are the same, and a dump made and restored with the commands in [backups](../operations/backups.md) keeps them. |

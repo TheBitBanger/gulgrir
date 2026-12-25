@@ -10,7 +10,7 @@ services:
       - db
 
   db:
-    image: postgres:16
+    image: postgres:16-trixie
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${GULGRIR_DB_USER:-${POSTGRES_USER:-gulgrir}}

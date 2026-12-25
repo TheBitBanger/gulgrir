@@ -1,6 +1,6 @@
 # 0009. Installs download the compose file the project runs and tests
 
-- Status: accepted
+- Status: accepted; never editing the file, and replacing it on upgrade, superseded by [0020](0020-an-install-owns-its-compose-file.md)
 - Date: 2026-10-26
 
 ## Context

@@ -1,6 +1,6 @@
 # Development environment
 
-Development runs in Docker Compose: `compose.yml`, the stack installs run, with
+Development runs in Docker Compose: `compose.yml`, the stack installs start from, with
 `compose.dev.yml` on top to build the app locally, mount the repository into it and set
 `GULGRIR_DEBUG` to `true`. The dev app container builds the Dockerfile's `qa` target, which
 carries the lint, type and security tools; published images build the `runtime` target. The

@@ -17,7 +17,8 @@ curl -fsSLO https://raw.githubusercontent.com/TheBitBanger/gulgrir/dev/compose.y
 docker compose up -d
 ```
 
-Then open `http://localhost:8765`.
+Then open `http://localhost:8765`. You can also copy [`compose.yml`](compose.yml) by hand
+instead of downloading it. Either way the file is yours to edit.
 
 ## Where to go next
 

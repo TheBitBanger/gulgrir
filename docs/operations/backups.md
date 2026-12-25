@@ -1,15 +1,38 @@
 # Backups and restores
 
-The backup service is optional, so `compose.yml` doesn't hold it. It runs the standalone
+There are two ways to back up, and one way to restore both:
+
+- [By hand](#back-up-by-hand), with the database's own tools. Works on every PostgreSQL
+  version gulgrir supports.
+- [On a schedule](#back-up-on-a-schedule), with an optional service. Works only up to
+  PostgreSQL 16.
+
+If your database service isn't called `db` or your app service `app`, use your names in the
+commands.
+
+## Back up by hand
+
+Run this beside your compose file. It writes a dump of the whole database to a new file
+there:
+
+```
+docker compose exec -T db sh -c 'pg_dump -Fc -U "$POSTGRES_USER" -d "$POSTGRES_DB"' > gulgrir-$(date +%F-%H%M).dump
+```
+
+If it prints an error, the file is incomplete: delete it.
+
+## Back up on a schedule
+
+The backup service runs the standalone
 [kethuroth](https://github.com/TheBitBanger/kethuroth) image, which documents every option,
-and writes database dumps to `./backups` on the host.
+and writes dumps to `./backups` on the host. It carries the PostgreSQL 16 tools, which
+refuse to dump a newer database.
 
-## Turn it on
+### Turn it on
 
-Add it to `compose.override.yml`, beside `compose.yml`:
+Add it under `services:` in your compose file:
 
 ```yaml
-services:
   backup:
     image: ghcr.io/thebitbanger/kethuroth:v0.1.1
     restart: unless-stopped
@@ -31,13 +54,13 @@ It runs as `BACKUP_UID`:`BACKUP_GID`, 1000:1000 unless `.env` sets them. Create 
 owned by that user before starting it: Docker creates a missing one owned by root, and the
 service can't write to it. Then `docker compose up -d`.
 
-## Back up now
+### Back up now
 
 ```
 docker compose run --rm backup backup
 ```
 
-## How long dumps are kept
+### How long dumps are kept
 
 After every backup, manual ones included, the service deletes the dumps in `backups/` older
 than `BACKUP_RETENTION_DAYS`, 7 by default, and all but the newest `BACKUP_RETENTION_COUNT`,
@@ -46,18 +69,18 @@ in `.env` and recreate the service with `docker compose up -d`.
 
 ## Restore
 
-Stop the app, and any other service that connects to the database:
+This replaces what is in the database. Stop the app, and any other service that connects to
+the database:
 
 ```
 docker compose stop app
 ```
 
-Restore the dump, then start the app:
+Restore the dump, made either way, then start the app:
 
 ```
-docker compose run --rm backup restore /backups/<dump file>.dump
+docker compose exec -T db sh -c 'pg_restore -U "$POSTGRES_USER" -d "$POSTGRES_DB" --clean --if-exists --no-owner --single-transaction' < <dump file>.dump
 docker compose start app
 ```
 
-If a service named here doesn't exist in your version of the stack, skip it; the docs at
-your image's tag match your stack.
+If the restore prints an error, it changed nothing.
